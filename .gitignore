@@ -15,6 +15,9 @@ coverage/
 *.appx
 *.appxbundle
 *.pdb
+*.app/
+*.dmg
+*.dSYM/
 /src-tauri/gen/schemas/
 
 # Local configuration and credentials

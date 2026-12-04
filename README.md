@@ -1,54 +1,87 @@
-# Kairos
-
-[简体中文](README.zh-CN.md)
-
-**At your own pace.**
-
-Kairos is a local-first personal task manager with previews for Windows 11 and Apple Silicon Macs. Its compact desktop panel keeps today's tasks within reach. Give a task a scheduled date to decide when to work on it, and a deadline to mark when it needs to be finished.
-
 <p align="center">
-  <img src="docs/screenshots/today.png" width="500" alt="Kairos in light mode with a custom greeting, daily progress, and tasks organized into Today, Upcoming, and No Date">
+  <img src="https://raw.githubusercontent.com/YidanPan/Kairos/b5e7a24d96b9327a399bd26ed33f923d690cf97e/src-tauri/icons/icon.png" width="88" height="88" alt="Kairos">
 </p>
 
-[Windows preview](#windows-preview) · [macOS preview](#macos-preview) · [Getting started](#getting-started) · [Build from source](#build-from-source)
+<h1 align="center">Kairos</h1>
 
-## What you can do
+<p align="center"><strong>At your own pace.</strong></p>
 
-- **Plan your day.** Add tasks quickly, group them into Today, Upcoming, or No Date, and organize them by priority and category.
-- **Build routines.** Break a task into subtasks and repeat it daily, weekly, or monthly. Edit one occurrence or apply changes across its series.
-- **Keep the panel where you work.** Move and resize the frameless window and choose a light or dark theme and a transparency level.
-- **Keep task data on your PC.** Kairos stores tasks in a local SQLite database.
+<p align="center">Kairos is a personal desktop companion for organizing tasks and everyday life.<br>Plan your days from a compact panel and keep your task data on your device.</p>
 
-## Windows preview
+<p align="center">
+  <a href="https://github.com/YidanPan/Kairos"><img src="https://img.shields.io/github/stars/YidanPan/Kairos?style=flat&amp;label=Stars&amp;color=53606b" alt="GitHub stars"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/YidanPan/Kairos?style=flat&amp;label=License&amp;color=53606b" alt="MIT license"></a>
+  <a href="https://github.com/YidanPan/Kairos/actions/workflows/windows-build.yml?query=branch%3Acodex%2Fmacos-preview"><img src="https://img.shields.io/github/actions/workflow/status/YidanPan/Kairos/windows-build.yml?branch=codex%2Fmacos-preview&amp;event=push&amp;style=flat&amp;label=Windows%20preview%20build" alt="Windows preview build status"></a>
+  <a href="https://github.com/YidanPan/Kairos/actions/workflows/macos-build.yml?query=branch%3Acodex%2Fmacos-preview"><img src="https://img.shields.io/github/actions/workflow/status/YidanPan/Kairos/macos-build.yml?branch=codex%2Fmacos-preview&amp;event=push&amp;style=flat&amp;label=macOS%20preview%20build" alt="macOS preview build status"></a>
+</p>
 
-The screenshots use sample data in the Windows 1.0.0 preview. The default branch tracks the verified desktop panel, core tasks, and recurrence. The preview also includes search and filters, Windows reminders, completion statistics, and local backup and restore.
+<p align="center">
+  <a href="#download"><img src="https://img.shields.io/badge/Preview%20platforms-Windows%20x64%20%2F%20Apple%20Silicon-53606b?style=flat" alt="Windows x64 and Apple Silicon preview platforms"></a>
+  <a href="#architecture"><img src="https://img.shields.io/badge/Tauri-2-53606b?style=flat" alt="Tauri 2"></a>
+  <a href="#architecture"><img src="https://img.shields.io/badge/Frontend-React%20%2B%20TypeScript-53606b?style=flat" alt="React and TypeScript frontend"></a>
+</p>
 
-| Task details | Settings in dark mode |
+<p align="center">
+  <a href="#preview">Preview</a> ·
+  <a href="#download">Download</a> ·
+  <a href="#development">Development</a> ·
+  <a href="README.zh-CN.md">简体中文</a>
+</p>
+
+## Preview
+
+<p align="center">
+  <a href="docs/screenshots/today.png"><img src="docs/screenshots/today.png" width="500" alt="Kairos in light mode with a greeting, daily progress, and tasks grouped into Today, Upcoming, and No Date"></a>
+</p>
+
+<p align="center"><sub>The Today panel in the Windows preview, shown with sample tasks.</sub></p>
+
+<p align="center">
+  <a href="docs/screenshots/task-details.png"><img src="docs/screenshots/task-details.png" width="198" height="280" alt="Task details with priority, category, dates, notes, subtasks, and a Confirm button"></a>
+  <a href="docs/screenshots/settings.png"><img src="docs/screenshots/settings.png" width="281" height="280" alt="Dark-mode settings for appearance, today's greeting, and window behavior"></a>
+</p>
+
+<p align="center"><sub>Task details and dark-mode settings from the same preview.</sub></p>
+
+## Features
+
+### Windows source on `main`
+
+| Feature | What you can do |
 | --- | --- |
-| <img src="docs/screenshots/task-details.png" width="360" alt="Task details with priority, category, dates, notes, subtasks, and a Confirm button"> | <img src="docs/screenshots/settings.png" width="360" alt="Kairos Settings in dark mode showing appearance, the one-day greeting, and window behavior"> |
+| **Task management** | Add tasks and subtasks, organize them by category and priority, and revisit completed or trashed tasks. |
+| **Scheduling** | Set a day to work on a task and a separate deadline, or repeat it daily, weekly, or monthly. |
+| **Desktop panel** | Move or resize the frameless panel and adjust its theme and transparency. |
 
-### Install a preview build
+### Also in the tagged Windows preview
 
-Download **Kairos_1.0.0_x64-setup.exe** from the release page, run it on an x64 Windows 11 PC, then open **Kairos** from the Start menu. [Download the Windows preview](https://github.com/YidanPan/Kairos/releases/tag/v1.0.0-preview.1)
+| Feature | What you can do |
+| --- | --- |
+| **Reminders & notifications** | Set task reminders, review them in the inbox, and snooze them when you need more time. |
+| **Search & statistics** | Find tasks by title or notes, narrow the board with filters, and review completion activity. |
+| **Desktop integration** | Reopen the panel from the system tray, use global shortcuts, and set Kairos to open at sign-in. |
+| **Backup & restore** | Create or export local snapshots and restore data with Merge or Replace. |
 
-The installer is unsigned, so Windows may display a SmartScreen prompt. Windows 11 normally includes WebView2. The installer downloads it if the runtime is missing. ARM64 has yet to be verified on hardware.
+## Download
 
-## macOS preview
+Both downloads are prereleases. The Apple Silicon desktop implementation is in its release tag. The default branch is the Windows source described above.
 
-Download **Kairos_1.0.0_aarch64.dmg** for an Apple Silicon Mac running macOS 12 or newer. Open the disk image and drag Kairos into Applications. The preview uses an ad hoc signature, and macOS may show a security notice on first launch. [Download the macOS preview](https://github.com/YidanPan/Kairos/releases/tag/v1.0.0-macos-preview.1)
+**Windows 11 x64.** Download `Kairos_1.0.0_x64-setup.exe`, run it, then open Kairos from the Start menu. The unsigned installer may trigger SmartScreen. It downloads WebView2 if needed. Windows ARM64 remains unverified. [Windows preview release](https://github.com/YidanPan/Kairos/releases/tag/v1.0.0-preview.1)
+
+**Apple Silicon · macOS 12 or later.** Download `Kairos_1.0.0_aarch64.dmg`, open it, and drag Kairos into Applications. The preview uses an ad hoc signature and is awaiting Apple notarization. macOS may show a security notice on first launch. [macOS preview release](https://github.com/YidanPan/Kairos/releases/tag/v1.0.0-macos-preview.1) · [macOS preview guide](https://github.com/YidanPan/Kairos/blob/v1.0.0-macos-preview.1/docs/macos-preview.md)
 
 ## Getting started
 
-1. Click **+** to add a task. The preview schedules new tasks for **Today**.
-2. Open a task to edit its title, dates, notes, category, or repeat rule. In the preview, you can also change task reminders. Choose **Confirm** in the preview to save the changes together. **Cancel**, Esc, or closing the dialog discards the draft.
-3. Select **Categories** on the task toolbar to manage categories. In the preview, find it under **More → Categories**. The preview also has **More → Statistics** for activity and **Reminders** for reviewing and snoozing notifications.
-4. In the preview, open **Settings → Appearance** to set a greeting for the rest of the day. Kairos restores the default at local midnight.
+**From `main`.** Click **+** or press **Ctrl+N** to add a task. It starts in **No Date**. Open a task to change its title, dates, notes, category, or repeat rule. Edits save as you go. Use **Categories** on the toolbar to manage categories.
 
-### Windows controls and backups
+**In the Windows preview.** New tasks start in **Today**. Select **Confirm** to save task edits together. **Cancel**, Esc, or closing the dialog discards the draft. Use **More → Categories** to manage categories, **More → Statistics** to review activity, and **Reminders** to review or snooze alerts. Set a greeting until local midnight in **Settings → Appearance**. Use **Settings → Data and backups** to export or restore a snapshot. **Merge** preserves local edits and adds missing tasks. **Replace** saves a copy of current data before restoring the selected snapshot. Kairos keeps up to 30 daily automatic backups.
 
-In the preview, closing the window sends Kairos to the system tray so reminders can continue. Use the tray to reopen the panel, restore mouse interaction, or quit. **Settings → Behavior** controls launch at login, the startup page, and window modes.
+<details>
+<summary>Windows preview controls</summary>
 
-| Preview shortcut | Action |
+Closing the panel hides it in the tray so reminders keep running. Use the tray to reopen the panel, restore mouse interaction, or quit. **Settings → Behavior** controls launch at sign-in, the startup page, and window mode.
+
+| Shortcut | Action |
 | --- | --- |
 | Ctrl+Alt+Shift+T | Show or hide Kairos |
 | Ctrl+Alt+Shift+N | Quick Add |
@@ -56,20 +89,31 @@ In the preview, closing the window sends Kairos to the system tray so reminders 
 | Ctrl+Alt+Shift+S | Open Settings |
 | Ctrl+Alt+Shift+R | Restore mouse interaction |
 
-Open **Settings → Data and backups** in the preview to create, export, or restore a snapshot. Kairos keeps up to 30 automatic daily backups in the active backup folder. **Merge** adds missing tasks and keeps local edits. **Replace** restores the snapshot's data and settings after saving a copy of the current data.
+</details>
 
-## Build from source
+## Architecture
 
-Use Windows 11, Node.js 22.13+ LTS, the stable Rust MSVC toolchain, Microsoft C++ Build Tools with the **Desktop development with C++** workload, and Microsoft Edge WebView2.
+| Layer | Role |
+| --- | --- |
+| **Frontend** | React and TypeScript render the panel and task views. Vite handles development and builds. |
+| **Backend** | Rust implements Tauri commands, task operations, and database migrations. |
+| **Local database** | SQLite stores tasks, schedule history, and preferences on the device. |
+| **Desktop runtime** | Tauri 2 connects the WebView to the native window, system tray, and Rust backend. |
 
-From the repository root, install dependencies and start the desktop app.
+[Architecture and local data](docs/architecture.md)
+
+## Development
+
+The default branch targets Windows 11 x64. Install Git, Node.js (`^20.19.0 || ^22.13.0 || >=24`), the Rust MSVC toolchain with `rustfmt`, Microsoft C++ Build Tools with the **Desktop development with C++** workload and Windows SDK, and Microsoft Edge WebView2. The CI configuration uses Node.js 24.15.0 and Rust 1.100.0. [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/#windows)
+
+Run from the repository root.
 
 ~~~powershell
 npm ci
 npm run tauri dev
 ~~~
 
-Run the checks and build an optimized executable.
+Run the checks and build the optimized, unbundled Windows executable.
 
 ~~~powershell
 npm run lint
@@ -79,16 +123,14 @@ cargo test --manifest-path src-tauri/Cargo.toml --locked
 npm run tauri build -- --no-bundle
 ~~~
 
-On revisions with NSIS bundling enabled, **npm run tauri build** creates the installer in **src-tauri/target/release/bundle/nsis/**.
+Run `cargo fmt --all -- --check` from `src-tauri/`. The workflow configuration for `main` covers frontend checks on Ubuntu and Rust checks on Windows x64. The badges above track the published repository’s separate preview workflows.
 
 ## Project links
 
-- [Architecture and local data](docs/architecture.md)
-- [Development and verification progress](docs/progress.md)
-- [Product requirements](PRD.md)
-- [Development workflow](DEVELOPMENT_RULES.md)
-- [Issues](https://github.com/YidanPan/Kairos/issues)
+- [Contributing](CONTRIBUTING.md) · [Security policy](SECURITY.md)
+- [Product requirements](PRD.md) · [Development workflow](DEVELOPMENT_RULES.md) · [Development and verification progress](docs/progress.md)
+- [Changelog](CHANGELOG.md) · [Releases](https://github.com/YidanPan/Kairos/releases) · [Issues](https://github.com/YidanPan/Kairos/issues)
 
 ## License
 
-Kairos is available under the [MIT License](LICENSE).
+Kairos is available under the [MIT License](LICENSE). See the [third-party notices](THIRD_PARTY_NOTICES.md) for dependency terms.

@@ -1,11 +1,11 @@
 # Kairos Development Rules
 
-Phase 0 requires a verified private GitHub repository on the main branch, a connected local clone, and an initial commit pushed to GitHub. Begin application development after this verification and report the repository URL and initialization status.
+Phase 0 established the GitHub repository, its local clone, and the initial commit. Kairos is now public and MIT-licensed. See the [contribution guide](CONTRIBUTING.md) for the current GitHub workflow and the [progress log](docs/progress.md) for historical phase verification.
 
 ## Git and data safety
 
 - Commit project initialization, each completed development phase, each passed two-phase quality gate, important bug fixes, and final release preparation.
-- Use descriptive commit messages. After each passed two-phase gate, update progress and project documentation, commit the verified changes, push them to GitHub, and continue to the next group.
+- Use descriptive commit messages. After each passed two-phase gate, update progress and project documentation and record the verified changes in Git. Push, merge, or change remote repository settings only with the maintainer's authorization.
 - Never force-push or overwrite remote history without explicit authorization.
 - Keep credentials, API keys, access tokens, passwords, user databases, and private backups out of Git. Keep application development in this connected repository.
 

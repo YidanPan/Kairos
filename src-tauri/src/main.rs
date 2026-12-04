@@ -39,6 +39,10 @@ async fn storage_info(app: tauri::AppHandle) -> Result<StorageInfo, String> {
 }
 
 fn main() {
+    if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--sqlite-version")) {
+        println!("{}", rusqlite::version());
+        return;
+    }
     let context = tauri::generate_context!();
     #[cfg(windows)]
     if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--backup-before-update"))

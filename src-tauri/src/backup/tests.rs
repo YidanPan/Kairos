@@ -203,6 +203,14 @@ fn malformed_files_and_schema_are_rejected_and_rotation_keeps_unrelated_files() 
         .execute_batch("CREATE TABLE tasks(id); PRAGMA user_version=7;")
         .unwrap();
     assert!(stage(folder.path(), &fake).is_err());
+    let future = folder.path().join("future.sqlite3");
+    snapshot(&current, &future, false).unwrap();
+    let future_db = Connection::open(&future).unwrap();
+    future_db.pragma_update(None, "user_version", 9).unwrap();
+    drop(future_db);
+    let future_bytes = fs::read(&future).unwrap();
+    assert!(stage(folder.path(), &future).is_err());
+    assert_eq!(fs::read(&future).unwrap(), future_bytes);
     assert_eq!(titles(&current), ["Kept"]);
     let backup_folder = folder.path().join("backups");
     fs::create_dir(&backup_folder).unwrap();

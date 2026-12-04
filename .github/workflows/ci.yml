@@ -28,28 +28,97 @@ jobs:
       - run: npm run build
 
   native:
-    name: Rust (Windows x64)
-    runs-on: windows-2025
-    timeout-minutes: 35
+    name: Rust and package (${{ matrix.platform }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: Windows x64
+            runner: windows-2025
+            target: x86_64-pc-windows-msvc
+          - platform: macOS arm64
+            runner: macos-15
+            target: aarch64-apple-darwin
     env:
       RUSTUP_TOOLCHAIN: '1.100.0'
+      LIBSQLITE3_SYS_USE_PKG_CONFIG: '0'
+      EXPECTED_HOST: ${{ matrix.target }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24.15.0'
+          cache: npm
       - name: Check Windows C++ build tools
+        if: runner.os == 'Windows'
         run: |
           $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
           $msvc = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
           if (-not $msvc) { throw "The hosted image is missing the MSVC x64 toolset." }
+      - name: Check macOS SDK and architecture
+        if: runner.os == 'macOS'
+        run: |
+          test "$(uname -m)" = arm64
+          xcrun --sdk macosx --show-sdk-path
       - name: Install Rust and rustfmt
-        run: rustup toolchain install $env:RUSTUP_TOOLCHAIN --profile minimal --component rustfmt
+        shell: bash
+        run: |
+          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --component rustfmt --target "$EXPECTED_HOST"
+          rustc -vV | grep -Fx "host: $EXPECTED_HOST"
       - uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
         with:
           workspaces: src-tauri -> target
           save-if: ${{ github.event_name == 'push' }}
       - name: Check Rust formatting
-        working-directory: src-tauri
-        run: cargo fmt --all -- --check
+        run: cargo fmt --manifest-path src-tauri/Cargo.toml --all -- --check
+      - run: npm ci
       - name: Test Rust backend
         run: cargo test --manifest-path src-tauri/Cargo.toml --locked
+      - name: Build native package
+        shell: bash
+        run: npm run tauri build -- --ci --no-sign --target "$EXPECTED_HOST" -- --locked
+      - name: Verify Windows installer and linked SQLite
+        if: runner.os == 'Windows'
+        run: |
+          $release = 'src-tauri/target/x86_64-pc-windows-msvc/release'
+          $exe = Join-Path $release 'kairos.exe'
+          $sqlite = (& $exe --sqlite-version | Out-String).Trim()
+          if ($LASTEXITCODE -ne 0 -or $sqlite -ne '3.54.1') { throw "Unexpected SQLite version: $sqlite" }
+          $installers = @(Get-ChildItem -LiteralPath (Join-Path $release 'bundle/nsis') -Filter 'Kairos_*_x64-setup.exe' -File)
+          if ($installers.Count -ne 1 -or $installers[0].Length -eq 0) { throw 'Expected one non-empty x64 NSIS installer' }
+          Get-FileHash -Algorithm SHA256 -LiteralPath $installers[0].FullName
+      - name: Verify the macOS bundle and linked SQLite
+        if: runner.os == 'macOS'
+        run: |
+          bundle=src-tauri/target/aarch64-apple-darwin/release/bundle
+          app="$bundle/macos/Kairos.app"
+          plutil -lint "$app/Contents/Info.plist"
+          binary=$(plutil -extract CFBundleExecutable raw -o - "$app/Contents/Info.plist")
+          lipo "$app/Contents/MacOS/$binary" -verify_arch arm64
+          test "$("$app/Contents/MacOS/$binary" --sqlite-version)" = 3.54.1
+          hdiutil verify "$bundle"/dmg/*.dmg
+      - name: Smoke-test macOS startup
+        if: runner.os == 'macOS'
+        run: |
+          app=src-tauri/target/aarch64-apple-darwin/release/bundle/macos/Kairos.app
+          binary=$(plutil -extract CFBundleExecutable raw -o - "$app/Contents/Info.plist")
+          database="$HOME/Library/Application Support/app.kairos.desktop/kairos.sqlite3"
+          test ! -e "$database"
+          "$app/Contents/MacOS/$binary" > "$RUNNER_TEMP/kairos-startup.log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true; cat "$RUNNER_TEMP/kairos-startup.log"' EXIT
+          for attempt in {1..15}; do
+            sleep 1
+            kill -0 "$pid"
+            if test -f "$database"; then
+              sleep 2
+              kill -0 "$pid"
+              exit 0
+            fi
+          done
+          echo "Kairos did not initialize its database."
+          exit 1

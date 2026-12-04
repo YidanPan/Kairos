@@ -205,6 +205,12 @@ mod tests {
             }
             drop(old);
 
+            let wav = b"RIFF\x26\0\0\0WAVEfmt \x10\0\0\0\x01\0\x01\0\x40\x1f\0\0\x80\x3e\0\0\x02\0\x10\0data\x02\0\0\0\0\0";
+            let legacy_audio = data.join(NOTIFICATION_SOUND);
+            if schema < 7 {
+                fs::write(&legacy_audio, wav).unwrap();
+            }
+
             for _ in 0..2 {
                 let current = open(data).unwrap();
                 assert_eq!(version(&current).unwrap(), 8, "schema {schema}");
@@ -228,7 +234,19 @@ mod tests {
                 assert_eq!(count("SELECT count(*) FROM task_completions WHERE task_id='done' AND completed_at='2026-11-20'"), i64::from(schema >= 3));
                 assert_eq!(count("SELECT count(*) FROM tasks JOIN recurrence_series ON series_id=recurrence_series.id JOIN subtasks ON task_id=tasks.id WHERE tasks.id='task' AND subtasks.title='Child' AND recurrence_series.title='Repeating'"), i64::from(schema >= 4));
                 assert_eq!(count("SELECT count(*) FROM task_alert_preferences JOIN reminder_receipts USING(task_id) WHERE task_id='task' AND due_at=42"), i64::from(schema == 8));
-                assert_eq!(count("SELECT count(*) FROM app_assets WHERE name='notification.wav' AND contents=X'52494646'"), i64::from(schema == 8));
+                let audio: Vec<u8> = current
+                    .query_row(
+                        "SELECT contents FROM app_assets WHERE name='notification.wav'",
+                        [],
+                        |row| row.get(0),
+                    )
+                    .unwrap();
+                if schema < 7 {
+                    assert_eq!(audio, wav);
+                    assert_eq!(fs::read(&legacy_audio).unwrap(), wav);
+                } else {
+                    assert_eq!(audio, b"RIFF");
+                }
             }
         }
     }

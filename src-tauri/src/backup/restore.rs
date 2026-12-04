@@ -12,7 +12,7 @@ const NEW_TASKS: &str = "SELECT b.id FROM incoming.tasks b WHERE NOT EXISTS (
     )
 )";
 
-pub(super) fn count_new_tasks(current: &Connection) -> Result<u64> {
+pub(super) fn count_new_tasks(current: &Connection) -> Result<i64> {
     current
         .query_row(&format!("SELECT count(*) FROM ({NEW_TASKS})"), [], |row| {
             row.get(0)

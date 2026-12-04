@@ -1,5 +1,5 @@
 use std::{
-    fs,
+    fs, io,
     path::{Path, PathBuf},
     sync::Mutex,
     thread,
@@ -56,9 +56,9 @@ pub enum RestoreMode {
 pub struct RestorePreview {
     id: String,
     name: String,
-    backup_tasks: u64,
-    current_tasks: u64,
-    merge_additions: u64,
+    backup_tasks: i64,
+    current_tasks: i64,
+    merge_additions: i64,
 }
 
 struct Prepared {
@@ -188,6 +188,12 @@ fn snapshot(source: &Connection, dest: &Path, overwrite: bool) -> Result<()> {
             copy.execute("DELETE FROM reminder_activation_tokens", [])
                 .map_err(error)?;
         }
+        let mode: String = copy
+            .query_row("PRAGMA journal_mode = DELETE", [], |row| row.get(0))
+            .map_err(error)?;
+        if mode != "delete" {
+            return Err("Kairos could not create a standalone backup.".into());
+        }
         check_integrity(&copy)?;
     }
     pending.as_file().sync_all().map_err(error)?;
@@ -269,25 +275,91 @@ pub fn before_update(data: &Path) -> Result<()> {
     Ok(())
 }
 
+fn reject_sidecars(path: &Path) -> Result<()> {
+    for suffix in ["-wal", "-shm", "-journal"] {
+        let mut sidecar = path.as_os_str().to_os_string();
+        sidecar.push(suffix);
+        match fs::symlink_metadata(sidecar) {
+            Ok(_) => {
+                return Err(
+                    "Choose a standalone SQLite backup without WAL, SHM, or journal files.".into(),
+                )
+            }
+            Err(err) if err.kind() == io::ErrorKind::NotFound => {}
+            Err(err) => return Err(error(err)),
+        }
+    }
+    Ok(())
+}
+
+fn stage_source(source: &Path, target: &Path) -> Result<()> {
+    use io::Read;
+
+    if !fs::symlink_metadata(source).map_err(error)?.is_file() {
+        return Err("Choose a regular SQLite backup file.".into());
+    }
+    reject_sidecars(source)?;
+    let mut input = fs::File::open(source).map_err(error)?;
+    let before = input.metadata().map_err(error)?;
+    if !before.is_file() {
+        return Err("Choose a regular SQLite backup file.".into());
+    }
+    let mut copy = fs::File::create_new(target).map_err(error)?;
+    let bytes = io::copy(&mut input, &mut copy).map_err(error)?;
+    let after = input.metadata().map_err(error)?;
+    reject_sidecars(source)?;
+    if bytes != before.len()
+        || after.len() != before.len()
+        || after.modified().map_err(error)? != before.modified().map_err(error)?
+    {
+        return Err("The backup changed during import. Export a new copy and try again.".into());
+    }
+    drop(copy);
+
+    let mut header = [0; 20];
+    fs::File::open(target)
+        .and_then(|mut staged| staged.read_exact(&mut header))
+        .map_err(|_| "This backup does not contain a complete SQLite database.".to_owned())?;
+    if &header[..16] != b"SQLite format 3\0" {
+        return Err("This file is not a SQLite backup.".into());
+    }
+    // A WAL-mode database can lack its sidecars if it was copied incompletely.
+    if header[18..20] != [1, 1] {
+        return Err("Choose a standalone SQLite backup. Use Kairos to export a new copy.".into());
+    }
+    Ok(())
+}
+
 fn stage(data: &Path, source: &Path) -> Result<(Prepared, RestorePreview)> {
-    let selected = read_only(source)?;
+    let live = data.join(storage::FILE_NAME);
+    if live
+        .canonicalize()
+        .is_ok_and(|live| source.canonicalize().is_ok_and(|source| source == live))
+    {
+        return Err("Choose a backup file outside the live Kairos database.".into());
+    }
     let staging = tempfile::Builder::new()
         .prefix("kairos-restore-")
         .tempdir_in(data)
         .map_err(error)?;
     let path = staging.path().join(storage::FILE_NAME);
-    let mut copy = Connection::open(&path).map_err(error)?;
-    copy_database(&selected, &mut copy)?;
+    stage_source(source, &path)?;
+    let mut copy = Connection::open_with_flags(
+        &path,
+        OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_NO_MUTEX,
+    )
+    .map_err(error)?;
     copy.pragma_update(None, "trusted_schema", false)
         .map_err(error)?;
     storage::validate_backup_schema(&copy)?;
     check_integrity(&copy)?;
     storage::migrate_backup(&mut copy).map_err(error)?;
+    check_integrity(&copy)?;
     let backup_tasks = copy
         .query_row("SELECT count(*) FROM tasks", [], |row| row.get(0))
         .map_err(error)?;
     drop(copy);
-    let current = storage::open(data).map_err(error)?;
+    let current = read_only(&live)?;
     current
         .execute(
             "ATTACH DATABASE ?1 AS incoming",
@@ -473,7 +545,11 @@ pub async fn preview_restore(
             if !managed_name(&name) {
                 return Err("Choose a backup from the list.".into());
             }
-            with_lock(|| Ok(status(&data)?.directory.join(name)))?
+            with_lock(|| {
+                let current = read_only(&data.join(storage::FILE_NAME))?;
+                let directory = directory_setting(&current)?;
+                Ok(backup_folder(&data, directory.as_deref()).join(name))
+            })?
         } else {
             #[cfg(any(windows, target_os = "macos"))]
             {
@@ -505,13 +581,13 @@ pub async fn restore_backup(app: AppHandle, id: String, mode: RestoreMode) -> Re
     let data = app.path().app_data_dir().map_err(error)?;
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<BackupState>();
-        let mut slot = state.0.lock().map_err(error)?;
-        let selected = slot
-            .as_ref()
-            .filter(|entry| entry.id == id)
+        let selected = state
+            .0
+            .lock()
+            .map_err(error)?
+            .take_if(|entry| entry.id == id)
             .ok_or("Preview this backup again before restoring it.")?;
-        let result = apply_restore(&data, selected, mode)?;
-        *slot = None;
+        let result = apply_restore(&data, &selected, mode)?;
         if matches!(mode, RestoreMode::Replace) {
             reminders::invalidate_callbacks();
             integration::reload_preferences(&app);

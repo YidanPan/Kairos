@@ -115,9 +115,9 @@ fn migrate(
         return Err(StorageError::NewerSchema(version));
     }
 
-    for (index, migration) in migrations.iter().enumerate().skip(version as usize) {
+    for (migration, next_version) in migrations.iter().zip(1u32..).skip(version as usize) {
         transaction.execute_batch(migration)?;
-        transaction.pragma_update(None, "user_version", index + 1)?;
+        transaction.pragma_update(None, "user_version", next_version)?;
     }
     if version < 7 && migrations.len() >= 7 {
         if let Some(sound) = legacy_sound
@@ -158,6 +158,79 @@ mod tests {
             })
             .unwrap();
         assert_eq!(title, "读书");
+    }
+
+    #[test]
+    fn historical_schemas_upgrade_and_reopen_with_their_existing_data() {
+        for schema in [1, 2, 3, 4, 8] {
+            let directory = tempfile::tempdir().unwrap();
+            let data = directory.path();
+            let mut old = Connection::open(data.join(FILE_NAME)).unwrap();
+            old.pragma_update(None, "foreign_keys", true).unwrap();
+            migrate(&mut old, &MIGRATIONS[..schema], None).unwrap();
+            old.execute("INSERT INTO tasks(id,title) VALUES ('task','Original')", [])
+                .unwrap();
+            if schema >= 2 {
+                old.execute("INSERT INTO app_settings VALUES ('theme','dark')", [])
+                    .unwrap();
+            }
+            if schema >= 3 {
+                old.execute_batch(
+                    "INSERT INTO categories VALUES ('cat','Work','#000000');
+                    UPDATE tasks SET category_id='cat',trashed_at='2026-11-21'
+                        WHERE id='task';
+                    INSERT INTO tasks(id,title,completed_at,scheduled_date)
+                        VALUES ('done','Finished','2026-11-20','2026-11-20');",
+                )
+                .unwrap();
+            }
+            if schema >= 4 {
+                old.execute_batch(
+                    "INSERT INTO recurrence_series(id,anchor_date,rule,title,priority,notes)
+                        VALUES ('series','2026-11-20','{}','Repeating','medium','');
+                    UPDATE tasks SET series_id='series' WHERE id='task';
+                    INSERT INTO subtasks(id,task_id,title,position) VALUES ('sub','task','Child',1);
+                    INSERT INTO task_completions(task_id,completed_at,planned_on)
+                        VALUES ('done','2026-11-20','2026-11-20');",
+                )
+                .unwrap();
+            }
+            if schema == 8 {
+                old.execute_batch(
+                    "INSERT INTO task_alert_preferences VALUES ('task',1,0,'[]');
+                    INSERT INTO reminder_receipts VALUES ('task','fixture',42);
+                    INSERT INTO app_assets VALUES ('notification.wav',X'52494646');",
+                )
+                .unwrap();
+            }
+            drop(old);
+
+            for _ in 0..2 {
+                let current = open(data).unwrap();
+                assert_eq!(version(&current).unwrap(), 8, "schema {schema}");
+                validate_backup_schema(&current).unwrap();
+                let mut check = current.prepare("PRAGMA foreign_key_check").unwrap();
+                assert!(check.query([]).unwrap().next().unwrap().is_none());
+                let count = |sql| {
+                    current
+                        .query_row(sql, [], |row| row.get::<_, i64>(0))
+                        .unwrap()
+                };
+                assert_eq!(
+                    count("SELECT count(*) FROM tasks WHERE id='task' AND title='Original'"),
+                    1
+                );
+                assert_eq!(
+                    count("SELECT count(*) FROM app_settings WHERE key='theme' AND value='dark'"),
+                    i64::from(schema >= 2)
+                );
+                assert_eq!(count("SELECT count(*) FROM tasks JOIN categories ON category_id=categories.id WHERE tasks.id='task' AND trashed_at='2026-11-21' AND categories.name='Work'"), i64::from(schema >= 3));
+                assert_eq!(count("SELECT count(*) FROM task_completions WHERE task_id='done' AND completed_at='2026-11-20'"), i64::from(schema >= 3));
+                assert_eq!(count("SELECT count(*) FROM tasks JOIN recurrence_series ON series_id=recurrence_series.id JOIN subtasks ON task_id=tasks.id WHERE tasks.id='task' AND subtasks.title='Child' AND recurrence_series.title='Repeating'"), i64::from(schema >= 4));
+                assert_eq!(count("SELECT count(*) FROM task_alert_preferences JOIN reminder_receipts USING(task_id) WHERE task_id='task' AND due_at=42"), i64::from(schema == 8));
+                assert_eq!(count("SELECT count(*) FROM app_assets WHERE name='notification.wav' AND contents=X'52494646'"), i64::from(schema == 8));
+            }
+        }
     }
 
     #[test]

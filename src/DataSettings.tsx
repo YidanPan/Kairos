@@ -102,8 +102,12 @@ export function DataSettings() {
         <div className="task-actions">
           <button type="button" disabled={busy} onClick={discard}>Cancel</button>
           <button type="button" disabled={busy} className={mode === 'replace' ? 'task-danger' : 'task-primary'} onClick={() => void perform(async () => {
-            await invoke<BackupStatus>('restore_backup', { id: preview.id, mode });
-            window.location.reload();
+            try {
+              await invoke<BackupStatus>('restore_backup', { id: preview.id, mode });
+              window.location.reload();
+            } finally {
+              setPreview(undefined);
+            }
           })}>{busy ? 'Restoring…' : mode === 'merge' ? 'Merge backup' : 'Replace data'}</button>
         </div>
       </div>

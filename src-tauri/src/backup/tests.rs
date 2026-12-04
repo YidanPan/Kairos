@@ -161,6 +161,10 @@ fn replace_recovers_settings_and_wav_and_failed_restore_is_atomic() {
     damaged.execute("DROP TABLE app_assets", []).unwrap();
     assert!(apply_restore(target.path(), &prepared, RestoreMode::Replace).is_err());
     assert_eq!(titles(&current), ["Current task"]);
+    drop(damaged);
+    let failed_staging = prepared.staging.path().to_owned();
+    drop(prepared);
+    assert!(!failed_staging.exists());
     let (prepared, _) = stage(target.path(), &source_file).unwrap();
     let safety = apply_restore(target.path(), &prepared, RestoreMode::Replace).unwrap();
     assert_eq!(titles(&current), ["Historical task"]);
@@ -177,9 +181,7 @@ fn replace_recovers_settings_and_wav_and_failed_restore_is_atomic() {
     assert_eq!(
         current
             .query_row("SELECT length(contents) FROM app_assets", [], |row| row
-                .get::<_, usize>(
-                0
-            ))
+                .get::<_, i64>(0))
             .unwrap(),
         4
     );
@@ -216,4 +218,92 @@ fn malformed_files_and_schema_are_rejected_and_rotation_keeps_unrelated_files() 
     before_change(folder.path()).unwrap();
     assert_eq!(list_backups(&backup_folder).unwrap().len(), 30);
     assert!(unrelated.is_file());
+}
+
+#[test]
+fn preview_uses_a_private_copy_and_restore_uses_the_previewed_contents() {
+    let source = tempfile::tempdir().unwrap();
+    let target = tempfile::tempdir().unwrap();
+    let incoming = fixture(source.path());
+    let current = fixture(target.path());
+    add_task(&incoming, "a", "Previewed");
+    add_task(&current, "b", "Local");
+    let original = source.path().join(storage::FILE_NAME);
+    let original_bytes = fs::read(&original).unwrap();
+    let current_path = target.path().join(storage::FILE_NAME);
+    let current_bytes = fs::read(&current_path).unwrap();
+
+    let (prepared, preview) = stage(target.path(), &original).unwrap();
+    assert_eq!(preview.backup_tasks, 1);
+    assert_eq!(fs::read(&original).unwrap(), original_bytes);
+    assert_eq!(fs::read(&current_path).unwrap(), current_bytes);
+    let staged_path = prepared.staging.path().to_owned();
+
+    add_task(&incoming, "c", "Added after preview");
+    let changed_bytes = fs::read(&original).unwrap();
+    apply_restore(target.path(), &prepared, RestoreMode::Replace).unwrap();
+    assert_eq!(titles(&current), ["Previewed"]);
+    assert_eq!(titles(&incoming), ["Previewed", "Added after preview"]);
+    assert_eq!(fs::read(&original).unwrap(), changed_bytes);
+    drop(prepared);
+    assert!(!staged_path.exists());
+}
+
+#[test]
+fn imports_reject_sidecars_and_exports_normalize_a_live_wal_database() {
+    let source = tempfile::tempdir().unwrap();
+    let target = tempfile::tempdir().unwrap();
+    let incoming = fixture(source.path());
+    let current = fixture(target.path());
+    add_task(&current, "local", "Local");
+    let original = source.path().join(storage::FILE_NAME);
+    let current_path = target.path().join(storage::FILE_NAME);
+    let current_bytes = fs::read(&current_path).unwrap();
+    let mode: String = incoming
+        .query_row("PRAGMA journal_mode = WAL", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(mode, "wal");
+    add_task(&incoming, "snapshot", "Committed in WAL");
+
+    let wal = source.path().join("kairos.sqlite3-wal");
+    let shm = source.path().join("kairos.sqlite3-shm");
+    let original_bytes = fs::read(&original).unwrap();
+    let wal_bytes = fs::read(&wal).unwrap();
+    let shm_bytes = fs::read(&shm).unwrap();
+    assert!(stage(target.path(), &original).is_err());
+    assert_eq!(fs::read(&original).unwrap(), original_bytes);
+    assert_eq!(fs::read(&wal).unwrap(), wal_bytes);
+    assert_eq!(fs::read(&shm).unwrap(), shm_bytes);
+
+    let incomplete = source.path().join("incomplete.sqlite3");
+    fs::write(&incomplete, &original_bytes).unwrap();
+    assert!(stage(target.path(), &incomplete).is_err());
+
+    let snapshot_file = source.path().join("standalone.sqlite3");
+    snapshot(&incoming, &snapshot_file, false).unwrap();
+    let snapshot_bytes = fs::read(&snapshot_file).unwrap();
+    for name in [
+        "standalone.sqlite3-wal",
+        "standalone.sqlite3-shm",
+        "standalone.sqlite3-journal",
+    ] {
+        let sidecar = source.path().join(name);
+        fs::write(&sidecar, b"incomplete sidecar").unwrap();
+        assert!(stage(target.path(), &snapshot_file).is_err());
+        assert_eq!(fs::read(&sidecar).unwrap(), b"incomplete sidecar");
+        fs::remove_file(sidecar).unwrap();
+    }
+    assert!(fs::read_dir(target.path()).unwrap().all(|entry| !entry
+        .unwrap()
+        .file_name()
+        .to_string_lossy()
+        .starts_with("kairos-restore-")));
+    assert_eq!(fs::read(&current_path).unwrap(), current_bytes);
+    assert_eq!(fs::read(&snapshot_file).unwrap(), snapshot_bytes);
+
+    let (prepared, preview) = stage(target.path(), &snapshot_file).unwrap();
+    assert_eq!(preview.backup_tasks, 1);
+    apply_restore(target.path(), &prepared, RestoreMode::Merge).unwrap();
+    assert_eq!(titles(&current), ["Local", "Committed in WAL"]);
+    assert_eq!(fs::read(&snapshot_file).unwrap(), snapshot_bytes);
 }

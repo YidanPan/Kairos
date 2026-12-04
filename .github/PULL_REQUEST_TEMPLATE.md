@@ -21,7 +21,7 @@
 | Platform | Checks and results |
 | --- | --- |
 | Windows 11 x64 | |
-| Other platform, if applicable | |
+| macOS Apple Silicon | |
 
 ## Screenshots
 

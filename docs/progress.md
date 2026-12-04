@@ -1,6 +1,6 @@
 # Development progress
 
-The public GitHub repository preserves the Windows development history below. These checks cover the source through Phase 4. The [published previews](https://github.com/YidanPan/Kairos/releases) come from separate release tags.
+The records below cover the original Windows development phases and the separate Apple Silicon preview. They describe the revisions tested at the time. The [published previews](https://github.com/YidanPan/Kairos/releases) remain available under their release tags.
 
 | Phase | Status |
 | --- | --- |
@@ -12,7 +12,7 @@ The public GitHub repository preserves the Windows development history below. Th
 | 5 · Notifications | Implemented. The scheduler, inbox, WAV preview, Windows toast display, native Complete, and opening reminder options from a toast passed checks. A direct Open Task button click and actual suspend/resume verification are pending. |
 | 6 · Statistics and search | Passed Phase 6 checks. Group 3 remains open for the two outstanding Phase 5 Windows checks. |
 | 7 · System integration | Verified on Windows. Tray menu commands passed the native Windows integration test, and Kairos started automatically after a fresh sign-in. |
-| 8 · Backup and release | Implemented. The isolated Windows installation, backup, restore, upgrade and uninstall checks passed. The v1.0.0 installer is built locally. |
+| 8 · Backup and release | Implemented. The isolated Windows installation, backup, restore, upgrade and uninstall checks passed. The x64 installer was subsequently published as [Windows Preview 1](https://github.com/YidanPan/Kairos/releases/tag/v1.0.0-preview.1). |
 
 ## Phase 1 verification
 
@@ -89,8 +89,16 @@ Status **PASS** for Phases 3 and 4.
 
 ## macOS preview verification
 
+- The tagged `b5e7a24` revision passed the hosted Apple Silicon build, Rust tests, app and DMG checks, and startup smoke test. The same revision built the Windows x64 installer. [macOS run](https://github.com/YidanPan/Kairos/actions/runs/45650497420) · [Windows run](https://github.com/YidanPan/Kairos/actions/runs/45650497455)
+
 - On Apple M4 hardware running macOS 15.6, launched the arm64 preview from its mounted disk image. Quick Add put the test task in Today. Cancel discarded a priority edit, and Confirm saved it. After quitting and relaunching Kairos, the task still appeared in Today with its saved High priority.
 - Verified the standalone Settings page, window resizing, and reopening the hidden panel with the macOS menu-bar icon. Switching from Search to Filter to More to Reminders closed the previous panel each time.
 - A due reminder appeared in the Kairos inbox, and its Open Task button opened the matching details. The same reminder appeared in macOS Notification Center with Open Task, Snooze, and Complete in its Options menu. Native action results and sound still need direct verification.
-- The Mac date and time controls displayed values for empty fields. An unset deadline date looked like today, and an unset deadline time displayed 12:30 even though the reminder used the 23:59 default. The field display needs follow-up.
-- Launching from Applications, global shortcuts, launch at login, backup and restore, sleep and wake delivery, and display reconnection remain open on Mac hardware.
+- The Mac date and time controls displayed values for empty fields. An unset deadline date looked like today, and an unset deadline time displayed 12:30 even though the reminder used the 23:59 default. Commit `286792e` changed the field display. Frontend tests cover the empty state, and native picker behavior still needs a hardware check.
+- Launching from Applications, global shortcuts, launch at login, backup and restore, sleep and wake delivery, and display reconnection remain open on Mac hardware. The later Smart mode and translucent presets also need hardware verification.
+
+## Shared mainline integration
+
+- On Windows x64, the integrated source passed the 12 frontend tests and 39 Rust tests and built an unsigned NSIS installer. The release executable reported SQLite 3.54.1.
+- The database suite uses temporary fixtures for schema 1–4 upgrades, opening schema 8, and repeat startup. Backup coverage includes standalone export from a live WAL database, sidecar rejection, preview and restore, and rollback when a restore fails.
+- Run the desktop checklists on disposable Windows and Apple Silicon test profiles before release. Use copied historical fixtures and record the installation and upgrade results separately from build and smoke checks.

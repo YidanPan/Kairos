@@ -6,7 +6,7 @@
 | --- | --- |
 | Latest Windows 11 x64 preview, currently [v1.0.0-preview.1](https://github.com/YidanPan/Kairos/releases/tag/v1.0.0-preview.1) | In scope |
 | Latest Apple Silicon macOS preview, currently [v1.0.0-macos-preview.1](https://github.com/YidanPan/Kairos/releases/tag/v1.0.0-macos-preview.1) | In scope |
-| Current `main` Windows source | In scope |
+| Current `main` shared Windows and Apple Silicon source | In scope |
 | Older, superseded previews | Update to the latest preview to receive security fixes |
 
 Kairos may deliver a security fix in a newer preview.

@@ -45,26 +45,23 @@
 
 ## Features
 
-### Windows source on `main`
+### Shared features
 
 | Feature | What you can do |
 | --- | --- |
 | **Task management** | Add tasks and subtasks, organize them by category and priority, and revisit completed or trashed tasks. |
 | **Scheduling** | Set a day to work on a task and a separate deadline, or repeat it daily, weekly, or monthly. |
-| **Desktop panel** | Move or resize the frameless panel and adjust its theme and transparency. |
-
-### Also in the tagged Windows preview
-
-| Feature | What you can do |
-| --- | --- |
 | **Reminders & notifications** | Set task reminders, review them in the inbox, and snooze them when you need more time. |
-| **Search & statistics** | Find tasks by title or notes, narrow the board with filters, and review completion activity. |
-| **Desktop integration** | Reopen the panel from the system tray, use global shortcuts, and set Kairos to open at sign-in. |
-| **Backup & restore** | Create or export local snapshots and restore data with Merge or Replace. |
+| **Search & statistics** | Find tasks by title or notes, filter the board, and review completion activity. |
+| **Backup & restore** | Export local snapshots and restore data with Merge or Replace. |
+
+### Desktop integration
+
+The frameless panel supports themes, transparency, global shortcuts, and launch at sign-in. Windows provides system-tray controls, native reminders, and Desktop, Smart, and Always on Top window modes. Apple Silicon Macs provide menu-bar controls, native reminders, four transparency presets, and Normal, Smart, and Always on Top modes.
 
 ## Download
 
-Both downloads are prereleases. The Apple Silicon desktop implementation is in its release tag. The default branch is the Windows source described above.
+Both desktop platforms share this source tree. The downloads below are prereleases from their linked tags.
 
 **Windows 11 x64.** Download `Kairos_1.0.0_x64-setup.exe`, run it, then open Kairos from the Start menu. The unsigned installer may trigger SmartScreen. It downloads WebView2 if needed. Windows ARM64 remains unverified. [Windows preview release](https://github.com/YidanPan/Kairos/releases/tag/v1.0.0-preview.1)
 
@@ -72,22 +69,22 @@ Both downloads are prereleases. The Apple Silicon desktop implementation is in i
 
 ## Getting started
 
-**From `main`.** Click **+** or press **Ctrl+N** to add a task. It starts in **No Date**. Open a task to change its title, dates, notes, category, or repeat rule. Edits save as you go. Use **Categories** on the toolbar to manage categories.
-
-**In the Windows preview.** New tasks start in **Today**. Select **Confirm** to save task edits together. **Cancel**, Esc, or closing the dialog discards the draft. Use **More → Categories** to manage categories, **More → Statistics** to review activity, and **Reminders** to review or snooze alerts. Set a greeting until local midnight in **Settings → Appearance**. Use **Settings → Data and backups** to export or restore a snapshot. **Merge** preserves local edits and adds missing tasks. **Replace** saves a copy of current data before restoring the selected snapshot. Kairos keeps up to 30 daily automatic backups.
+1. Select **+** to add a task to **Today**. Open the task to edit its details and select **Confirm** to save the changes together. **Cancel**, Esc, or closing the dialog discards the draft.
+2. Use **More → Categories** to manage categories, **More → Statistics** to review activity, and **Reminders** to review or snooze alerts. Set a greeting that lasts until local midnight in **Settings → Appearance**.
+3. Use **Settings → Data and backups** to export or restore a snapshot. **Merge** preserves local edits and adds missing tasks. **Replace** creates a safety backup before restoring the selected snapshot. Kairos keeps up to 30 daily automatic backups. Import a standalone SQLite backup exported by Kairos. Databases with WAL, SHM, or journal sidecars must be exported as a standalone backup first.
 
 <details>
-<summary>Windows preview controls</summary>
+<summary>Desktop controls and shortcuts</summary>
 
-Closing the panel hides it in the tray so reminders keep running. Use the tray to reopen the panel, restore mouse interaction, or quit. **Settings → Behavior** controls launch at sign-in, the startup page, and window mode.
+Closing the panel hides it in the Windows tray or macOS menu bar so reminders keep running. Use that menu to reopen the panel, restore mouse interaction, or quit. **Settings → Behavior** controls launch at sign-in, the startup page, and window mode.
 
-| Shortcut | Action |
-| --- | --- |
-| Ctrl+Alt+Shift+T | Show or hide Kairos |
-| Ctrl+Alt+Shift+N | Quick Add |
-| Ctrl+Alt+Shift+F | Search |
-| Ctrl+Alt+Shift+S | Open Settings |
-| Ctrl+Alt+Shift+R | Restore mouse interaction |
+| Windows | macOS | Action |
+| --- | --- | --- |
+| Ctrl+Alt+Shift+T | Command+Option+Shift+T | Show or hide Kairos |
+| Ctrl+Alt+Shift+N | Command+Option+Shift+N | Quick Add |
+| Ctrl+Alt+Shift+F | Command+Option+Shift+F | Search |
+| Ctrl+Alt+Shift+S | Command+Option+Shift+S | Open Settings |
+| Ctrl+Alt+Shift+R | Command+Option+Shift+R | Restore mouse interaction |
 
 </details>
 
@@ -98,32 +95,41 @@ Closing the panel hides it in the tray so reminders keep running. Use the tray t
 | **Frontend** | React and TypeScript render the panel and task views. Vite handles development and builds. |
 | **Backend** | Rust implements Tauri commands, task operations, and database migrations. |
 | **Local database** | SQLite stores tasks, schedule history, and preferences on the device. |
-| **Desktop runtime** | Tauri 2 connects the WebView to the native window, system tray, and Rust backend. |
+| **Desktop runtime** | Tauri 2 connects the WebView to native windows, the Windows tray, the macOS menu bar, and the Rust backend. |
 
 [Architecture and local data](docs/architecture.md)
 
 ## Development
 
-The default branch targets Windows 11 x64. Install Git, Node.js (`^20.19.0 || ^22.13.0 || >=24`), the Rust MSVC toolchain with `rustfmt`, Microsoft C++ Build Tools with the **Desktop development with C++** workload and Windows SDK, and Microsoft Edge WebView2. The CI configuration uses Node.js 24.15.0 and Rust 1.100.0. [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/#windows)
+Install Git, Node.js (`^20.19.0 || ^22.13.0 || >=24`), and Rust with `rustfmt`. CI uses Node.js 24.15.0 and Rust 1.100.0.
+
+- **Windows 11 x64** uses the Rust MSVC toolchain, Microsoft C++ Build Tools with **Desktop development with C++** and the Windows SDK, and Microsoft Edge WebView2.
+- **Apple Silicon macOS** uses the arm64 Rust toolchain and Xcode command-line tools. See the [macOS build and desktop checklist](docs/macos-preview.md).
+- See [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for platform setup.
 
 Run from the repository root.
 
-~~~powershell
+~~~sh
 npm ci
 npm run tauri dev
-~~~
-
-Run the checks and build the optimized, unbundled Windows executable.
-
-~~~powershell
 npm run lint
 npm test
 npm run build
+cargo fmt --manifest-path src-tauri/Cargo.toml --all -- --check
 cargo test --manifest-path src-tauri/Cargo.toml --locked
-npm run tauri build -- --no-bundle
 ~~~
 
-Run `cargo fmt --all -- --check` from `src-tauri/`. The workflow configuration for `main` covers frontend checks on Ubuntu and Rust checks on Windows x64. The badges above track the published repository’s separate preview workflows.
+To build the native package, run the matching command on the target platform.
+
+~~~powershell
+npm run tauri build -- --ci --no-sign --target x86_64-pc-windows-msvc -- --locked
+~~~
+
+~~~sh
+npm run tauri build -- --ci --no-sign --target aarch64-apple-darwin -- --locked
+~~~
+
+The Windows installer is under `src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/`. The macOS app and disk image are under `src-tauri/target/aarch64-apple-darwin/release/bundle/`. CI checks the frontend on Ubuntu and tests and builds on both native platforms. The badges above track the earlier preview build workflows.
 
 ## Project links
 

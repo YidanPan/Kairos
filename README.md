@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/YidanPan/Kairos/b5e7a24d96b9327a399bd26ed33f923d690cf97e/src-tauri/icons/icon.png" width="88" height="88" alt="Kairos">
+  <img src="src-tauri/icons/icon.png" width="88" height="88" alt="Kairos">
 </p>
 
 <h1 align="center">Kairos</h1>
@@ -34,14 +34,14 @@
   <a href="docs/screenshots/today.png"><img src="docs/screenshots/today.png" width="500" alt="Kairos in light mode with a greeting, daily progress, and tasks grouped into Today, Upcoming, and No Date"></a>
 </p>
 
-<p align="center"><sub>The Today panel in the Windows preview, shown with sample tasks.</sub></p>
+<p align="center"><sub>The Windows desktop app, shown with sample tasks.</sub></p>
 
 <p align="center">
-  <a href="docs/screenshots/task-details.png"><img src="docs/screenshots/task-details.png" width="198" height="280" alt="Task details with priority, category, dates, notes, subtasks, and a Confirm button"></a>
-  <a href="docs/screenshots/settings.png"><img src="docs/screenshots/settings.png" width="281" height="280" alt="Dark-mode settings for appearance, today's greeting, and window behavior"></a>
+  <a href="docs/screenshots/task-details.png"><img src="docs/screenshots/task-details.png" width="250" alt="Kairos task details showing priority, category, schedule, and due date"></a>
+  <a href="docs/screenshots/settings.png"><img src="docs/screenshots/settings.png" width="250" alt="Kairos settings for appearance, the daily greeting, and startup behavior"></a>
 </p>
 
-<p align="center"><sub>Task details and dark-mode settings from the same preview.</sub></p>
+<p align="center"><sub>Task details and settings from the same desktop build.</sub></p>
 
 ## Features
 

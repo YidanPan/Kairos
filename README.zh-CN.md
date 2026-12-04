@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/YidanPan/Kairos/b5e7a24d96b9327a399bd26ed33f923d690cf97e/src-tauri/icons/icon.png" width="88" height="88" alt="Kairos">
+  <img src="src-tauri/icons/icon.png" width="88" height="88" alt="Kairos">
 </p>
 
 <h1 align="center">Kairos</h1>
@@ -34,14 +34,14 @@
   <a href="docs/screenshots/today.png"><img src="docs/screenshots/today.png" width="500" alt="Kairos 浅色任务面板，显示问候语、每日进度和分为今天、即将到来、未安排日期的任务"></a>
 </p>
 
-<p align="center"><sub>Windows 预览版的 Today 面板，使用示例任务。</sub></p>
+<p align="center"><sub>Windows 桌面端，使用示例任务。</sub></p>
 
 <p align="center">
-  <a href="docs/screenshots/task-details.png"><img src="docs/screenshots/task-details.png" width="198" height="280" alt="任务详情，显示优先级、分类、日期、备注、子任务和确认按钮"></a>
-  <a href="docs/screenshots/settings.png"><img src="docs/screenshots/settings.png" width="281" height="280" alt="深色设置页，显示外观、当天问候语和窗口行为"></a>
+  <a href="docs/screenshots/task-details.png"><img src="docs/screenshots/task-details.png" width="250" alt="Kairos 任务详情，显示优先级、分类、计划日期和截止日期"></a>
+  <a href="docs/screenshots/settings.png"><img src="docs/screenshots/settings.png" width="250" alt="Kairos 设置页，显示外观、每日问候语和启动行为"></a>
 </p>
 
-<p align="center"><sub>同一预览版的任务详情和深色设置页。</sub></p>
+<p align="center"><sub>同一次桌面构建中的任务详情与设置页。</sub></p>
 
 ## 功能
 

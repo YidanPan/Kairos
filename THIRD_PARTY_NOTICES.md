@@ -2,6 +2,10 @@
 
 Kairos source is available under the [MIT License](LICENSE). Dependencies have their own terms. This inventory covers the Windows x64 and Apple Silicon applications resolved by the lockfiles in this checkout. The published Windows and Apple Silicon previews come from separate release tags and need artifact-specific notices.
 
+Current mainline packages are configured to include the [third-party license texts](src-tauri/release-notices/THIRD_PARTY_LICENSES.txt), [corresponding source and platform runtime notes](src-tauri/release-notices/SOURCES.md), project license and exact MPL-covered `option-ext` archive in the installed `licenses` directory. On macOS the directory is inside `Kairos.app/Contents/Resources`. Check the [artifact and asset audit](docs/release-acceptance/LICENSE_AUDIT.md) for verified package contents and remaining distribution questions.
+
+The Windows NSIS wizard displays the project's MIT license. Its installer components are documented in the [NSIS distribution audit](docs/release-acceptance/LICENSE_AUDIT.md#nsis-313-组件与预编译插件), including the separate [NSISdl copyright notice](src-tauri/release-notices/NSISdl-LICENSE.txt) and the exact upstream download for the CPL-1.0 LZMA source.
+
 ## Bundled frontend
 
 | Package | Locked version | License terms |

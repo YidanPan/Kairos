@@ -13,6 +13,15 @@ export interface RecurrenceRule {
   endDate: string | null;
 }
 export interface Subtask { id: string; taskId: string; title: string; completedAt: string | null }
+export type ReminderRule = { kind: 'offset'; minutes: number } | { kind: 'custom'; at: string };
+export interface TaskReminderPreferences { overrides: boolean; allowDuringDnd: boolean; rules: ReminderRule[] }
+export interface RepeatEdit { rule: RecurrenceRule | null; scope: EditScope }
+
+export type SubtaskAction =
+  | { kind: 'saveSubtask'; taskId: string; id: string; title: string }
+  | { kind: 'setSubtaskCompleted'; taskId: string; id: string; completed: boolean }
+  | { kind: 'removeSubtask'; taskId: string; id: string }
+  | { kind: 'moveSubtask'; taskId: string; id: string; neighborId: string };
 
 export interface Task {
   id: string;
@@ -49,7 +58,27 @@ export interface Board {
   scheduleHistory: ScheduleChange[];
   sortMode: SortMode;
   subtasks: Subtask[];
+  statistics: Statistics;
 }
+
+export interface Statistics {
+  completedToday: number;
+  week: { date: string; completed: number }[];
+  weeklyTotal: number;
+  currentStreak: number;
+  bestStreak: number;
+  restDays: number[];
+}
+
+export interface TaskFilters {
+  categoryId: string;
+  priority: Priority | '';
+  scheduledDate: string;
+  dueDate: string;
+  overdue: '' | 'yes' | 'no';
+}
+
+export const emptyFilters: TaskFilters = { categoryId: '', priority: '', scheduledDate: '', dueDate: '', overdue: '' };
 
 export type Change =
   | { field: 'title' | 'notes'; value: string }
@@ -60,10 +89,12 @@ export type Change =
 export type TaskAction =
   | { kind: 'create'; id: string; title: string }
   | { kind: 'edit'; id: string; change: Change }
+  | { kind: 'confirmTaskEdits'; id: string; scope: EditScope; changes: Change[]; repeat?: RepeatEdit; reminders?: TaskReminderPreferences; subtasks: SubtaskAction[] }
   | { kind: 'setCompleted'; id: string; completed: boolean }
   | ({ kind: 'saveCategory' } & Category)
   | { kind: 'deleteCategory'; id: string; replacement: string | null }
   | { kind: 'setSort'; mode: SortMode }
+  | { kind: 'setRestDays'; days: number[] }
   | { kind: 'reorder'; ids: string[] }
   | { kind: 'editOccurrence'; id: string; change: Change; scope: EditScope }
   | { kind: 'saveRecurrence'; id: string; rule: RecurrenceRule | null; scope: EditScope }
@@ -71,10 +102,7 @@ export type TaskAction =
   | { kind: 'trashTask'; id: string; scope: EditScope }
   | { kind: 'trashCompleted' | 'purgeTrash'; ids: string[] | null }
   | { kind: 'restoreTrash'; ids: string[] }
-  | { kind: 'saveSubtask'; taskId: string; id: string; title: string }
-  | { kind: 'setSubtaskCompleted'; taskId: string; id: string; completed: boolean }
-  | { kind: 'removeSubtask'; taskId: string; id: string }
-  | { kind: 'moveSubtask'; taskId: string; id: string; neighborId: string };
+  | SubtaskAction;
 
 export function localDay(date: Date) {
   const month = String(date.getMonth() + 1).padStart(2, '0');
@@ -88,6 +116,23 @@ export function deadline(task: Task) {
 
 export function isOverdue(task: Task, now: Date) {
   return !task.completedAt && deadline(task) <= now.getTime();
+}
+
+export function activeTasks(tasks: Task[]) {
+  return tasks.filter((task) => !task.completedAt && !task.trashedAt && !task.skippedAt);
+}
+
+export function filterTasks(tasks: Task[], query: string, filters: TaskFilters, now: Date) {
+  const searchable = (value: string) => value.normalize('NFKC').toLocaleLowerCase();
+  const term = searchable(query.trim());
+  return activeTasks(tasks).filter((task) => (
+    (!term || searchable(task.title).includes(term) || searchable(task.notes).includes(term))
+    && (!filters.categoryId || task.categoryId === filters.categoryId)
+    && (!filters.priority || task.priority === filters.priority)
+    && (!filters.scheduledDate || task.scheduledDate === filters.scheduledDate)
+    && (!filters.dueDate || task.dueDate === filters.dueDate)
+    && (!filters.overdue || isOverdue(task, now) === (filters.overdue === 'yes'))
+  ));
 }
 
 export function taskSection(task: Task, now: Date, today = localDay(now)): Section {

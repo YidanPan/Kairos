@@ -5,11 +5,12 @@ use rusqlite::{params, Connection, OptionalExtension, Transaction, TransactionBe
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
 
-use crate::storage;
+use crate::{backup, storage};
 
 mod advanced;
 mod recurrence;
-use advanced::{Scope, Subtask};
+mod statistics;
+use advanced::{Scope, Subtask, TaskEdits};
 use recurrence::Rule;
 
 #[cfg(test)]
@@ -67,6 +68,7 @@ pub struct Board {
     schedule_history: Vec<ScheduleChange>,
     sort_mode: SortMode,
     subtasks: Vec<Subtask>,
+    statistics: statistics::Statistics,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, Serialize)]
@@ -126,6 +128,7 @@ pub enum Action {
         id: String,
         change: Change,
     },
+    ConfirmTaskEdits(TaskEdits),
     SetCompleted {
         id: String,
         completed: bool,
@@ -141,6 +144,9 @@ pub enum Action {
     },
     SetSort {
         mode: SortMode,
+    },
+    SetRestDays {
+        days: Vec<u8>,
     },
     Reorder {
         ids: Vec<String>,
@@ -200,10 +206,24 @@ pub async fn task_board(app: AppHandle, action: Option<Action>) -> BoardResult<B
         .map_err(|error| error.to_string())?;
     tauri::async_runtime::spawn_blocking(move || {
         let mut database = storage::open(&directory).map_err(|error| error.to_string())?;
+        if matches!(
+            &action,
+            Some(Action::PurgeTrash { .. } | Action::DeleteCategory { .. })
+        ) {
+            backup::before_change(&directory)?;
+        }
         board(&mut database, action, Local::now().naive_local())
     })
     .await
     .map_err(|error| error.to_string())?
+}
+
+pub fn complete_from_reminder(
+    transaction: &Transaction<'_>,
+    id: &str,
+    today: chrono::NaiveDate,
+) -> BoardResult<()> {
+    advanced::set_completed(transaction, id, true, today)
 }
 
 fn board(
@@ -218,7 +238,7 @@ fn board(
         apply(&transaction, action, now)?;
     }
     carry_forward(&transaction, now).map_err(db_error)?;
-    let result = snapshot(&transaction).map_err(db_error)?;
+    let result = snapshot(&transaction, now.date()).map_err(db_error)?;
     transaction.commit().map_err(db_error)?;
     Ok(result)
 }
@@ -246,11 +266,12 @@ fn validate_date(value: Option<&str>) -> BoardResult<()> {
 
 fn apply(tx: &Transaction<'_>, action: Action, now: NaiveDateTime) -> BoardResult<()> {
     match action {
+        Action::SetRestDays { days } => statistics::set_rest_days(tx, days)?,
         Action::Create { id, title } => {
             let title = required_text(&title, "task title")?;
             tx.execute(
-                "INSERT INTO tasks(id,title,manual_order) VALUES (?1,?2,(SELECT coalesce(min(manual_order),0)-1 FROM tasks)) ON CONFLICT(id) DO NOTHING",
-                params![id, title],
+                "INSERT INTO tasks(id,title,scheduled_date,manual_order) VALUES (?1,?2,?3,(SELECT coalesce(min(manual_order),0)-1 FROM tasks)) ON CONFLICT(id) DO NOTHING",
+                params![id, title, now.date().to_string()],
             ).map_err(db_error)?;
         }
         Action::Edit { id, change } => advanced::edit_occurrence(tx, &id, change, Scope::This)?,
@@ -412,7 +433,7 @@ fn carry_forward(tx: &Transaction<'_>, now: NaiveDateTime) -> rusqlite::Result<(
     Ok(())
 }
 
-fn snapshot(tx: &Transaction<'_>) -> rusqlite::Result<Board> {
+fn snapshot(tx: &Transaction<'_>, today: chrono::NaiveDate) -> rusqlite::Result<Board> {
     let mut task_query = tx.prepare("SELECT t.id,t.title,t.category_id,t.priority,t.scheduled_date,t.due_date,t.due_time,t.notes,t.created_at,t.completed_at,t.trashed_at,t.rescheduled_on,t.manual_order,t.series_id,t.origin_series_id,t.occurrence_on,t.skipped_at,s.rule
         FROM tasks t LEFT JOIN recurrence_series s ON s.id=t.series_id ORDER BY t.manual_order,t.created_at DESC,t.id")?;
     let tasks = task_query
@@ -480,5 +501,6 @@ fn snapshot(tx: &Transaction<'_>) -> rusqlite::Result<Board> {
         schedule_history,
         sort_mode,
         subtasks: advanced::subtasks(tx)?,
+        statistics: statistics::read(tx, today)?,
     })
 }

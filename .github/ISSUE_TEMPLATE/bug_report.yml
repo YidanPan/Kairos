@@ -1,0 +1,52 @@
+name: Bug report
+description: Report a problem with Kairos.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Issues are public. Remove personal task titles and notes, database contents, credentials, and other sensitive data from logs, screenshots, and files before posting. Use sample data and leave out database or backup files.
+        Follow the [security policy](https://github.com/YidanPan/Kairos/security/policy) for vulnerability reports.
+  - type: input
+    id: version
+    attributes:
+      label: Kairos version
+      description: Include the release tag or the commit SHA for a source build.
+      placeholder: v1.0.0-preview.1
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: Operating system and architecture
+      placeholder: Windows 11 x64 or macOS 15.6 arm64
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: Describe the steps using sample tasks if possible.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Error messages or logs
+      description: Paste only relevant, redacted excerpts.
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context
+      description: Mention relevant settings, hardware, or a redacted screenshot.

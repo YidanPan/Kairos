@@ -1,8 +1,10 @@
 # Development progress
 
+The public GitHub repository preserves the Windows development history below. These checks cover the source through Phase 4. The [published previews](https://github.com/YidanPan/Kairos/releases) come from separate release tags.
+
 | Phase | Status |
 | --- | --- |
-| 0 · Repository initialization | Passed. The private GitHub repository and local `main` were verified at `01c1a79`. |
+| 0 · Repository initialization | Passed. The original repository and local `main` were verified at `01c1a79`. |
 | 1 · Project foundation | Passed. The application built and launched on Windows 11. |
 | 2 · Visual interface | Implemented. Single-display verification passed. The user approved deferring dual-display verification so Phase 3 can proceed. |
 | 3 · Core task management | Passed. The core task board was verified in an isolated Windows desktop profile. |

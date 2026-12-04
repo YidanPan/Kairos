@@ -1,0 +1,31 @@
+name: Feature request
+description: Propose an improvement to Kairos.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Issues are public. Use sample tasks and remove personal task information, database contents, credentials, and other sensitive data before attaching logs, screenshots, or files.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: Describe when the problem occurs and what makes it difficult to work around.
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed solution
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+  - type: textarea
+    id: benefit
+    attributes:
+      label: Expected benefit
+      description: Describe who would benefit and how it would change their workflow.
+    validations:
+      required: true

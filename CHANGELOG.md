@@ -6,7 +6,7 @@ This file records notable changes to Kairos. It follows [Keep a Changelog 1.1.0]
 
 ### Added
 
-- Contributor documentation, community standards, a security policy, and GitHub issue and pull request templates.
+- Contributor documentation, a security policy, and GitHub issue and pull request templates.
 - Pull request and `main` CI for Ubuntu frontend checks and Windows x64 Rust checks, plus weekly Dependabot rules for npm and Cargo.
 
 ### Changed

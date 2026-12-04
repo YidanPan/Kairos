@@ -1,6 +1,6 @@
 # Contributing to Kairos
 
-Kairos is a local-first desktop task manager built with React, TypeScript, Vite, Tauri 2, Rust, and SQLite. The [architecture notes](docs/architecture.md) describe how the frontend, desktop runtime, and database fit together. Check the [code of conduct](CODE_OF_CONDUCT.md) before participating.
+Kairos is a local-first desktop task manager built with React, TypeScript, Vite, Tauri 2, Rust, and SQLite. The [architecture notes](docs/architecture.md) describe how the frontend, desktop runtime, and database fit together.
 
 ## Report a bug or propose a feature
 

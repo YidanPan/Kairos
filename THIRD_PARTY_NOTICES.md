@@ -309,4 +309,4 @@ The table records the declared license expressions for the locked Windows x64 no
 
 ## Repository content
 
-The [Code of Conduct](CODE_OF_CONDUCT.md) adapts Contributor Covenant 2.1 under CC BY 4.0. The repository screenshots show the Windows preview with sample tasks. The icon and screenshots are present in project history. Confirm their ownership and redistribution rights when preparing a release.
+The repository screenshots show the Windows preview with sample tasks. The icon and screenshots are present in project history. Confirm their ownership and redistribution rights when preparing a release.

@@ -127,7 +127,7 @@ Run `cargo fmt --all -- --check` from `src-tauri/`. The workflow configuration f
 
 ## Project links
 
-- [Contributing](CONTRIBUTING.md) · [Code of conduct](CODE_OF_CONDUCT.md) · [Security policy](SECURITY.md)
+- [Contributing](CONTRIBUTING.md) · [Security policy](SECURITY.md)
 - [Product requirements](PRD.md) · [Development workflow](DEVELOPMENT_RULES.md) · [Development and verification progress](docs/progress.md)
 - [Changelog](CHANGELOG.md) · [Releases](https://github.com/YidanPan/Kairos/releases) · [Issues](https://github.com/YidanPan/Kairos/issues)
 

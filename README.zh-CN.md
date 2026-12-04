@@ -127,7 +127,7 @@ npm run tauri build -- --no-bundle
 
 ## 项目资料
 
-- [贡献指南](CONTRIBUTING.md) · [行为准则](CODE_OF_CONDUCT.md) · [安全政策](SECURITY.md)
+- [贡献指南](CONTRIBUTING.md) · [安全政策](SECURITY.md)
 - [产品需求](PRD.md) · [开发流程](DEVELOPMENT_RULES.md) · [开发和验收进度](docs/progress.md)
 - [变更日志](CHANGELOG.md) · [发布记录](https://github.com/YidanPan/Kairos/releases) · [问题反馈](https://github.com/YidanPan/Kairos/issues)
 

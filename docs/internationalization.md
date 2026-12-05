@@ -14,6 +14,12 @@ These screenshots show the production frontend with synthetic tasks and a simula
 | Language Settings | [English](screenshots/i18n/en-US-settings.png) | [简体中文](screenshots/i18n/zh-CN-settings.png) |
 | Task Details | [English](screenshots/i18n/en-US-task-detail.png) | [简体中文](screenshots/i18n/zh-CN-task-detail.png) |
 
+## Home greeting typography
+
+English uses the existing Georgia headline. The three built-in Simplified Chinese greetings use the local [Kairos Greeting SC font](../src/assets/kairos-greeting-sc.woff2), a seven-glyph Noto Serif SC subset at 450 weight. The Chinese headline uses 23 px at the default base size, 1.22 line height, and 0.035 em tracking. Custom greetings keep their original text and use the system serif stack.
+
+If a built-in Chinese greeting changes, check that the subset covers every character in the three `goodMorning`, `goodAfternoon`, and `goodEvening` messages. Keep the font local and include its [OFL notice](../src-tauri/release-notices/Kairos-Greeting-SC-OFL.txt) in the Windows and macOS `licenses` bundle resources. See the [production-build comparison](screenshots/i18n/greeting-comparison.png) and the [acceptance checklist](release-acceptance/I18N.md).
+
 ## Maintaining translations
 
 - Add interface messages to [en-US.ts](../src/i18n/en-US.ts) and [zh-CN.ts](../src/i18n/zh-CN.ts). The English catalog defines the allowed keys. Use `useI18n().t(key, values)` for text and accessible labels. Variables use `{name}`, and count messages carry CLDR plural forms with a required `other` form.

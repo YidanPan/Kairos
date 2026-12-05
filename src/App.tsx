@@ -207,7 +207,7 @@ export function App() {
           {storageError}
           {windowStatus}
           {isDesktop && storage.status === 'ready' && integration !== undefined && <TaskWorkspace active={!settingsOpen}
-            greeting={customGreeting || defaultGreeting} startupPage={integration?.preferences.startupPage} onOpenSettings={showSettings} onShowTasks={showTasks} />}
+            greeting={customGreeting || defaultGreeting} isDefaultGreeting={!customGreeting} startupPage={integration?.preferences.startupPage} onOpenSettings={showSettings} onShowTasks={showTasks} />}
         </div>
       </div>
       {settingsOpen && <div className="panel-scroll" role="region" aria-label={t('settings')}>

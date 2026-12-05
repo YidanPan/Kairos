@@ -51,6 +51,7 @@
     "resources": {
       "../LICENSE": "licenses/LICENSE",
       "release-notices/THIRD_PARTY_LICENSES.txt": "licenses/THIRD_PARTY_LICENSES.txt",
+      "release-notices/Kairos-Greeting-SC-OFL.txt": "licenses/Kairos-Greeting-SC-OFL.txt",
       "release-notices/NSISdl-LICENSE.txt": "licenses/NSISdl-LICENSE.txt",
       "release-notices/SOURCES.md": "licenses/SOURCES.md",
       "release-notices/option-ext-0.2.0.crate": "licenses/option-ext-0.2.0.crate"

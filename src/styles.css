@@ -231,6 +231,11 @@ button:disabled { cursor: default; opacity: .6; }
   width: min(238px, calc(100vw - 76px));
   gap: 6px;
 }
+@media (max-width: 380px) {
+  .task-controls { position: relative; }
+  .task-filter-anchor { position: static; }
+  .task-control-filters { width: min(238px, 100%); }
+}
 .task-control-filters[hidden] { display: none; }
 .task-control-filters label { display: grid; gap: 3px; min-width: 0; }
 .task-control-filters select { width: 100%; }

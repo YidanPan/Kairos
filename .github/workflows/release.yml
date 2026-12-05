@@ -1,0 +1,124 @@
+name: Draft desktop release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kairos-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  preflight:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c1 # v7.1.0
+        with:
+          node-version: '24.15.0'
+      - name: Verify the tag is from main and the version is available
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git merge-base --is-ancestor HEAD refs/remotes/origin/main
+          node scripts/release.mjs preflight "$GITHUB_REF_NAME"
+
+  build:
+    needs: preflight
+    runs-on: ${{ matrix.runner }}
+    environment: updater-release
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: windows-2025
+            target: x86_64-pc-windows-msvc
+          - runner: macos-15
+            target: aarch64-apple-darwin
+    env:
+      RUSTUP_TOOLCHAIN: '1.100.0'
+      LIBSQLITE3_SYS_USE_PKG_CONFIG: '0'
+      EXPECTED_HOST: ${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c1 # v7.1.0
+        with:
+          node-version: '24.15.0'
+          cache: npm
+      - name: Install and verify the pinned toolchain
+        shell: bash
+        run: |
+          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --target "$EXPECTED_HOST"
+          rustc -vV | grep -Fx "host: $EXPECTED_HOST"
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            rustup target add --toolchain "$RUSTUP_TOOLCHAIN" i686-pc-windows-msvc
+            rustup component add --toolchain "$RUSTUP_TOOLCHAIN" rust-docs
+          fi
+      - run: npm ci
+      - name: Build and sign the updater artifacts
+        shell: bash
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          KAIROS_NSIS_VERIFY_REBUILD: '1'
+        run: |
+          if [[ -z "$TAURI_SIGNING_PRIVATE_KEY" ]]; then
+            echo "::error::The updater-release environment is missing TAURI_SIGNING_PRIVATE_KEY."
+            exit 1
+          fi
+          npm run tauri build -- --ci --target "$EXPECTED_HOST" --config src-tauri/tauri.release.conf.json -- --locked
+      - name: Collect only the expected public assets
+        shell: bash
+        run: node scripts/release.mjs collect "$GITHUB_REF_NAME" "$EXPECTED_HOST" release-assets
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-${{ matrix.target }}
+          path: release-assets/
+          if-no-files-found: error
+          retention-days: 7
+
+  draft:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c1 # v7.1.0
+        with:
+          node-version: '24.15.0'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: release-*
+          path: native-artifacts
+          merge-multiple: true
+      - name: Verify both signatures and assemble one feed
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y minisign
+          node scripts/release.mjs assemble "$GITHUB_REF_NAME" native-artifacts release-draft "$(git show -s --format=%cI HEAD)"
+      - name: Upload and verify the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node scripts/release.mjs publish-draft "$GITHUB_REF_NAME" release-draft
+          {
+            printf '## Kairos %s draft release\n\n' "$GITHUB_REF_NAME"
+            printf '\x60\x60\x60text\n'
+            cat release-draft/SHA256SUMS.txt
+            printf '\x60\x60\x60\n\n'
+            printf 'Review the draft and complete desktop acceptance before publishing.\n'
+          } >> "$GITHUB_STEP_SUMMARY"

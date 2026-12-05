@@ -6,6 +6,8 @@ mod panel;
 mod reminders;
 mod storage;
 mod tasks;
+#[cfg(any(windows, target_os = "macos"))]
+mod updates;
 
 use serde::Serialize;
 use tauri::Manager;
@@ -73,7 +75,13 @@ fn main() {
             }
         }))
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
-        .plugin(tauri_plugin_dialog::init());
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_process::init())
+        .plugin(
+            tauri_plugin_updater::Builder::new()
+                .default_version_comparator(updates::newer_stable_release)
+                .build(),
+        );
     #[cfg(target_os = "macos")]
     let builder = builder.plugin(tauri_plugin_notification::init());
     builder
@@ -82,6 +90,8 @@ fn main() {
             panel::setup(app)?;
             integration::setup(app.handle())?;
             app.manage(backup::BackupState::default());
+            #[cfg(any(windows, target_os = "macos"))]
+            app.manage(updates::Session::default());
             app.manage(reminders::activation::UiQueue::default());
             #[cfg(target_os = "macos")]
             reminders::macos::setup(app.handle())?;
@@ -104,6 +114,14 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             storage_info,
+            #[cfg(any(windows, target_os = "macos"))]
+            updates::check_for_update,
+            #[cfg(any(windows, target_os = "macos"))]
+            updates::discard_update,
+            #[cfg(any(windows, target_os = "macos"))]
+            updates::download_update,
+            #[cfg(any(windows, target_os = "macos"))]
+            updates::install_update,
             backup::backup_status,
             backup::create_backup,
             backup::set_backup_directory,

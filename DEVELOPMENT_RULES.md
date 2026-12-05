@@ -15,6 +15,10 @@ Make routine technical decisions, fix bugs, and rerun tests independently. Inter
 
 ---
 
+## Desktop releases
+
+Use [the release guide](docs/auto-updater/RELEASE_GUIDE.md) for version changes and tag-triggered drafts. Ordinary PR and main CI use disposable updater signing keys. Production updater secrets belong to the protected tag release environment.
+
 # Autonomous Development Workflow
 
 ## 1. Development Strategy

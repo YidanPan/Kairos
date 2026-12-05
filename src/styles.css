@@ -137,6 +137,11 @@ button:disabled { cursor: default; opacity: .6; }
 .appearance-settings label { display: flex; gap: 10px; align-items: center; justify-content: space-between; }
 .appearance-settings select { min-width: 126px; }
 .appearance-settings option { background: var(--surface); }
+.update-settings > p { margin: 0; }
+.update-settings > button { justify-self: start; }
+.update-settings progress { width: 100%; accent-color: currentColor; }
+.update-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.update-notes { max-height: 8rem; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
 .appearance-settings .daily-greeting-form label { display: grid; justify-content: stretch; gap: 4px; }
 .daily-greeting-form .task-hint { margin: 0; }
 

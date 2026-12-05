@@ -26,6 +26,13 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+      - name: Test release assembly with signed fixtures
+        env:
+          KAIROS_TEST_RELEASE_SIGNATURES: '1'
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y minisign
+          node --test tests/release.test.mjs
 
   native:
     name: Rust and package (${{ matrix.platform }})
@@ -82,11 +89,11 @@ jobs:
       - run: npm ci
       - name: Test Rust backend
         run: cargo test --manifest-path src-tauri/Cargo.toml --locked
-      - name: Build native package
+      - name: Build native package and test updater signatures with a disposable key
         shell: bash
         env:
           KAIROS_NSIS_VERIFY_REBUILD: '1'
-        run: npm run tauri build -- --ci --no-sign --target "$EXPECTED_HOST" -- --locked
+        run: node scripts/test-signed-updater.mjs "$EXPECTED_HOST"
       - name: Verify Windows installer and linked SQLite
         if: runner.os == 'Windows'
         run: |

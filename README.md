@@ -99,6 +99,10 @@ Closing the panel hides it in the Windows tray or macOS menu bar so reminders ke
 
 [Architecture and local data](docs/architecture.md)
 
+## App updates
+
+Users of the 1.0.0 previews need to install the first updater-enabled stable release manually. After that, use **Settings → App Updates → Check for Updates**. Kairos shows the release notes and waits for your confirmation before downloading. Updates preserve the application identifier and its local data directory. [Update guide](docs/auto-updater/README.md)
+
 ## Development
 
 Install Git, Node.js (`^20.19.0 || ^22.13.0 || >=24`), and Rust with `rustfmt`. CI uses Node.js 24.15.0 and Rust 1.100.0.

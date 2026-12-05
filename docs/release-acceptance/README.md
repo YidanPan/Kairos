@@ -1,5 +1,7 @@
 # Kairos PR #7 人工验收
 
+应用内更新的发布验收见 [App updater release acceptance](UPDATER.md)。
+
 这份指南用于核对 Windows 11 x64 和 Apple Silicon macOS 的实际安装、桌面交互、历史数据升级和分发许可。验收基线为 `3c99433b08a46ff96bb30ce3034a3a82443754d6`。记录核对日期为 2026-12-04（北京时间）。 [PR #7](https://github.com/YidanPan/Kairos/pull/7) · [该提交的 CI](https://github.com/YidanPan/Kairos/actions/runs/47287986229)
 
 | 项目 | 状态 | 入口 |

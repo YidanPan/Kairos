@@ -1,8 +1,6 @@
 name: macOS build
 
 on:
-  push:
-    branches: [codex/macos-preview]
   workflow_dispatch:
 
 permissions:
@@ -14,10 +12,12 @@ jobs:
     timeout-minutes: 35
     env:
       RUSTUP_TOOLCHAIN: '1.100.0'
+      LIBSQLITE3_SYS_USE_PKG_CONFIG: '0'
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: a5cc02e5c3708cd5f4950689ff3e8e5ac968fd87
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -36,7 +36,7 @@ jobs:
       - name: Build Apple Silicon disk image
         env:
           APPLE_SIGNING_IDENTITY: '-'
-        run: npm run tauri build -- --ci --target aarch64-apple-darwin
+        run: npm run tauri build -- --ci --target aarch64-apple-darwin -- --locked
       - name: Verify the app bundle
         run: |
           app=src-tauri/target/aarch64-apple-darwin/release/bundle/macos/Kairos.app
@@ -63,9 +63,21 @@ jobs:
           done
           echo "Kairos did not initialize its database."
           exit 1
-      - name: Upload macOS preview
+      - name: Write macOS disk image checksum
+        shell: bash
+        run: |
+          cd src-tauri/target/aarch64-apple-darwin/release/bundle/dmg
+          set -- Kairos_*_aarch64.dmg
+          if [[ "$#" -ne 1 || ! -s "$1" ]]; then
+            echo "Expected exactly one non-empty Apple Silicon disk image" >&2
+            exit 1
+          fi
+          shasum -a 256 "$1" > SHA256SUMS.txt
+      - name: Upload macOS disk image and checksum
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: kairos-macos-arm64-preview
-          path: src-tauri/target/aarch64-apple-darwin/release/bundle/dmg/*.dmg
+          name: kairos-pr10-macos-arm64
+          path: |
+            src-tauri/target/aarch64-apple-darwin/release/bundle/dmg/Kairos_*_aarch64.dmg
+            src-tauri/target/aarch64-apple-darwin/release/bundle/dmg/SHA256SUMS.txt
           if-no-files-found: error

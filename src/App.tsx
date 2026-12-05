@@ -7,6 +7,7 @@ import type { DailyGreeting, Integration } from './desktop';
 import { GreetingSettings } from './GreetingSettings';
 import { SystemSettings } from './SystemSettings';
 import { TaskWorkspace } from './TaskWorkspace';
+import { UpdateSettings } from './UpdateSettings';
 import { localDay } from './taskModel';
 import { connectPanel, defaultAppearance, resizeHandles, setBackdrop, startPanelGesture } from './panel';
 import type { Appearance, Panel, Theme, Transparency } from './panel';
@@ -230,6 +231,7 @@ export function App() {
           </section>
           {integration && <SystemSettings system={integration} onUpdate={updateIntegration} />}
           {isDesktop && storage.status === 'ready' && <DataSettings />}
+          {isDesktop && <UpdateSettings />}
           {storageError}
         </div>
       </div>}

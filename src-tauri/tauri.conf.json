@@ -31,8 +31,21 @@
       "devCsp": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self' ipc: http://ipc.localhost ws://127.0.0.1:1420; object-src 'none'; base-uri 'none'"
     }
   },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDc5MTEzOUZFMzExM0M0NzUKUldSMXhCTXgvamtSZVROQWhXL3VhNWdMNmhHNzRIMUVmR2IzOWE0QjQ1Y2pQT0dQMVNtTzMwN1cK",
+      "requireSignedVersion": true,
+      "endpoints": [
+        "https://github.com/YidanPan/Kairos/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
+    }
+  },
   "bundle": {
     "active": true,
+    "createUpdaterArtifacts": false,
     "targets": ["nsis"],
     "icon": ["icons/icon.ico"],
     "resources": {

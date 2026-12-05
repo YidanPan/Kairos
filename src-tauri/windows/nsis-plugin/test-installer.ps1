@@ -1,6 +1,7 @@
 param(
     [string]$InstallerPath,
-    [string]$ReferenceExe
+    [string]$ReferenceExe,
+    [string]$UpdaterPublicKey
 )
 
 $ErrorActionPreference = 'Stop'
@@ -98,7 +99,7 @@ try {
 Write-Output 'PASS: rebuilt NSIS DLL semantic-version ordering, string replacement, process detection and closure'
 
 if (-not $InstallerPath) { return }
-if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or -not $ReferenceExe) {
+if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or -not $ReferenceExe -or -not $UpdaterPublicKey) {
     throw 'Product install/upgrade/uninstall is only allowed on a disposable GitHub-hosted runner'
 }
 
@@ -151,8 +152,9 @@ try {
         Start-Sleep -Milliseconds 250
     }
     $env:KAIROS_TEST_DATABASE = $database
+    $env:KAIROS_TEST_UPDATER_SQL = Join-Path $repo 'tests/fixtures/updater-data.sql'
     @'
-import os, sqlite3, time
+import os, pathlib, sqlite3, time
 with sqlite3.connect(os.environ['KAIROS_TEST_DATABASE']) as db:
     for _ in range(50):
         if db.execute("pragma user_version").fetchone()[0] == 8:
@@ -160,15 +162,60 @@ with sqlite3.connect(os.environ['KAIROS_TEST_DATABASE']) as db:
         time.sleep(0.1)
     else:
         raise SystemExit("Historical preview did not migrate to schema 8")
-    db.execute("insert into tasks(id,title) values('nsis-ci-fixture','NSIS upgrade fixture')")
+    db.executescript(pathlib.Path(os.environ["KAIROS_TEST_UPDATER_SQL"]).read_text(encoding="utf-8"))
 '@ | python -
     if ($LASTEXITCODE -ne 0 -or $old.HasExited) { throw 'The old app is not running with a seeded disposable database' }
 
     $before = @(Get-ChildItem -LiteralPath (Join-Path $appData 'backups') -File -ErrorAction SilentlyContinue |
         Select-Object -ExpandProperty Name)
-    Invoke-Setup $candidate "/S /UPDATE /D=$install"
-    if (-not $old.WaitForExit(10000)) { throw 'The installer did not close the running previous app' }
-    if ((Get-FileHash -LiteralPath $exe).Hash -ne $expected) { throw 'The candidate did not replace the running preview' }
+    $env:KAIROS_TEST_UPDATER_ARTIFACT = $candidate
+    $env:KAIROS_TEST_UPDATER_PUBLIC = (Resolve-Path -LiteralPath $UpdaterPublicKey).Path
+    $env:KAIROS_TEST_UPDATER_INSTALL_DIR = $install
+    & cargo test --manifest-path (Join-Path $repo 'src-tauri/Cargo.toml') --locked updates::native_tests::applies_windows_updater_to_hosted_fixture -- --exact --ignored
+    if ($LASTEXITCODE -ne 0) { throw 'Tauri could not hand off the signed update to NSIS' }
+    if (-not $old.WaitForExit(30000)) { throw 'The installer did not close the running previous app' }
+    # The updater starts NSIS asynchronously. Opening kairos.exe for hashing while
+    # NSIS is still writing the executable can block the write on Windows.
+    $deadline = (Get-Date).AddSeconds(90)
+    $installedSbom = Join-Path $installedNotices 'sbom.cdx.json'
+    while (-not (Test-Path -LiteralPath $installedSbom -PathType Leaf)) {
+        if ((Get-Date) -ge $deadline) {
+            $actualHash = if (Test-Path -LiteralPath $exe -PathType Leaf) { (Get-FileHash -LiteralPath $exe).Hash } else { 'missing' }
+            $noticeCount = @(Get-ChildItem -LiteralPath $installedNotices -File -ErrorAction SilentlyContinue).Count
+            $backupCount = @(Get-ChildItem -LiteralPath (Join-Path $appData 'backups') -File -ErrorAction SilentlyContinue).Count
+            Write-Output "Updater state: installed image SHA-256 $actualHash; expected $expected; notices $noticeCount; backups $backupCount"
+            try {
+                $processes = @(Get-CimInstance Win32_Process -Filter "Name LIKE '%-installer.exe'" -OperationTimeoutSec 5 |
+                    Where-Object { $_.CommandLine -like "*$install*" })
+                Add-Type -AssemblyName UIAutomationClient
+                foreach ($process in $processes) {
+                    Write-Output "Updater process $($process.Name) with PID $($process.ProcessId)"
+                    $condition = [System.Windows.Automation.PropertyCondition]::new(
+                        [System.Windows.Automation.AutomationElement]::ProcessIdProperty, [int]$process.ProcessId)
+                    $scope = [System.Windows.Automation.TreeScope]
+                    $root = [System.Windows.Automation.AutomationElement]::RootElement
+                    foreach ($window in $root.FindAll($scope::Children, $condition)) {
+                        Write-Output "Updater window: $($window.Current.Name)"
+                        $names = @($window.FindAll($scope::Descendants,
+                            [System.Windows.Automation.Condition]::TrueCondition) | ForEach-Object { $_.Current.Name } |
+                            Where-Object { $_ } | Select-Object -First 20)
+                        if ($names) { Write-Output ($names -join ' | ') }
+                    }
+                }
+            } catch {
+                Write-Output "Unable to collect the installer window state: $($_.Exception.Message)"
+            }
+            throw 'The updater did not install the validated candidate'
+        }
+        Start-Sleep -Milliseconds 250
+    }
+    $installer = @(Get-CimInstance Win32_Process -Filter "Name LIKE '%-installer.exe'" -OperationTimeoutSec 5 |
+        Where-Object { $_.CommandLine -like "*$install*" } |
+        ForEach-Object { Get-Process -Id $_.ProcessId -ErrorAction SilentlyContinue })
+    foreach ($process in $installer) {
+        if (-not $process.WaitForExit(15000)) { throw 'The updater installer did not exit after copying the application' }
+    }
+    if ((Get-FileHash -LiteralPath $exe).Hash -ne $expected) { throw 'The updater installed an unexpected executable' }
     Assert-InstalledNotices
     $snapshots = @(Get-ChildItem -LiteralPath (Join-Path $appData 'backups') -Filter 'Kairos-*.sqlite3' -File |
         Where-Object Name -NotIn $before)
@@ -180,10 +227,21 @@ for name in ('KAIROS_TEST_DATABASE', 'KAIROS_TEST_SNAPSHOT'):
     path = pathlib.Path(os.environ[name])
     with sqlite3.connect(path.as_uri() + '?mode=ro', uri=True) as db:
         assert db.execute("pragma quick_check").fetchone() == ('ok',)
-        assert db.execute("select title from tasks where id='nsis-ci-fixture'").fetchone() == ('NSIS upgrade fixture',)
+        assert db.execute("pragma user_version").fetchone() == (8,)
+        assert db.execute("pragma foreign_key_check").fetchall() == []
+        expected = {
+            "select title, category_id from tasks where id='updater-task'": ('Updater fixture', 'updater-category'),
+            "select name from categories where id='updater-category'": ('Updater category',),
+            "select title from subtasks where id='updater-subtask'": ('Updater subtask',),
+            "select completed_at from task_completions where task_id='updater-task'": ('2026-01-01T12:00:00Z',),
+            "select overrides, rules from task_alert_preferences where task_id='updater-task'": (1, '[]'),
+            "select value from app_settings where key='updater-fixture'": ('keep',),
+        }
+        for query, values in expected.items():
+            assert db.execute(query).fetchone() == values, (name, query)
 '@ | python -
     if ($LASTEXITCODE -ne 0) { throw 'Upgrade safety snapshot or task integrity check failed' }
-    Write-Output 'PASS: upgrade of a running preview, process closure, safety snapshot and task retention'
+    Write-Output 'PASS: Tauri applied a signed NSIS update to the running preview; safety snapshot and fixture data verified'
 } finally {
     if (-not $old.HasExited) { Stop-Process -InputObject $old }
 }

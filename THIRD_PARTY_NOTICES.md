@@ -8,6 +8,8 @@ The Windows NSIS wizard displays the project's MIT license. Its installer compon
 
 The Windows build compiles `nsis_tauri_utils` 0.5.3 from a pinned upstream source archive and [Kairos's plugin lockfile](src-tauri/windows/nsis-plugin/Cargo.lock). The installer ships a CycloneDX SBOM, build record, lockfile and full component notices in `licenses/nsis-plugin/`. These records cover the rebuilt DLL. The historical upstream binary has a separate entry in the audit.
 
+Current zero-cost candidates use unsigned Windows NSIS and an ad-hoc Apple Silicon App without Apple notarization. These platform statuses are independent of the updater's Ed25519 package verification. See the [installation guide](docs/auto-updater/INSTALLATION.md).
+
 ## Bundled frontend
 
 | Package | Locked version | License terms |
@@ -16,6 +18,7 @@ The Windows build compiles `nsis_tauri_utils` 0.5.3 from a pinned upstream sourc
 | [react](https://www.npmjs.com/package/react/v/19.3.1) | 19.3.1 | MIT |
 | [react-dom](https://www.npmjs.com/package/react-dom/v/19.3.1) | 19.3.1 | MIT |
 | [scheduler](https://www.npmjs.com/package/scheduler/v/0.28.0) | 0.28.0 | MIT |
+| [@tauri-apps/plugin-process](https://www.npmjs.com/package/@tauri-apps/plugin-process/v/2.4.0) | 2.4.0 | Apache-2.0 OR MIT |
 
 ### React, React DOM, and Scheduler
 
@@ -361,6 +364,62 @@ This table records declared license terms for the locked normal dependency graph
 | [zerovec](https://docs.rs/crate/zerovec/0.11.9/source/) | 0.11.9 | Unicode-3.0 | Windows and macOS |
 | [zerovec-derive](https://docs.rs/crate/zerovec-derive/0.11.7/source/) | 0.11.7 | Unicode-3.0 | Windows and macOS |
 | [zmij](https://docs.rs/crate/zmij/1.0.23/source/) | 1.0.23 | MIT | Windows and macOS |
+
+## Updater runtime additions
+
+The updater uses the official Tauri Rust updater, Minisign verification and Rustls. The table adds
+the production Rust packages newly reached from the native runtime graphs. The [bundled texts](src-tauri/release-notices/THIRD_PARTY_LICENSES.txt)
+include their license notices. The Tauri process JavaScript package shares the source revision and licenses
+of the matching Rust crate.
+
+| Package | Locked version | Targets | License terms |
+| --- | --- | --- | --- |
+| [atomic-waker](https://crates.io/crates/atomic-waker/1.1.2) | 1.1.2 | Windows, macOS | Apache-2.0 OR MIT |
+| [core-foundation](https://crates.io/crates/core-foundation/0.9.4) | 0.9.4 | macOS | MIT OR Apache-2.0 |
+| [filetime](https://crates.io/crates/filetime/0.2.30) | 0.2.30 | macOS | MIT/Apache-2.0 |
+| [futures-channel](https://crates.io/crates/futures-channel/0.3.34) | 0.3.34 | Windows, macOS | MIT OR Apache-2.0 |
+| [futures-core](https://crates.io/crates/futures-core/0.3.34) | 0.3.34 | Windows, macOS | MIT OR Apache-2.0 |
+| [futures-sink](https://crates.io/crates/futures-sink/0.3.34) | 0.3.34 | Windows, macOS | MIT OR Apache-2.0 |
+| [futures-task](https://crates.io/crates/futures-task/0.3.34) | 0.3.34 | Windows, macOS | MIT OR Apache-2.0 |
+| [futures-util](https://crates.io/crates/futures-util/0.3.34) | 0.3.34 | Windows, macOS | MIT OR Apache-2.0 |
+| [getrandom](https://crates.io/crates/getrandom/0.2.17) | 0.2.17 | Windows, macOS | MIT OR Apache-2.0 |
+| [http-body](https://crates.io/crates/http-body/1.1.0) | 1.1.0 | Windows, macOS | MIT |
+| [http-body-util](https://crates.io/crates/http-body-util/0.1.5) | 0.1.5 | Windows, macOS | MIT |
+| [httparse](https://crates.io/crates/httparse/1.10.1) | 1.10.1 | Windows, macOS | MIT OR Apache-2.0 |
+| [hyper](https://crates.io/crates/hyper/1.12.0) | 1.12.0 | Windows, macOS | MIT |
+| [hyper-rustls](https://crates.io/crates/hyper-rustls/0.27.10) | 0.27.10 | Windows, macOS | Apache-2.0 OR ISC OR MIT |
+| [hyper-util](https://crates.io/crates/hyper-util/0.1.21) | 0.1.21 | Windows, macOS | MIT |
+| [ipnet](https://crates.io/crates/ipnet/2.12.2) | 2.12.2 | Windows, macOS | MIT OR Apache-2.0 |
+| [minisign-verify](https://crates.io/crates/minisign-verify/0.3.0) | 0.3.0 | Windows, macOS | MIT |
+| [objc2-osa-kit](https://crates.io/crates/objc2-osa-kit/0.3.2) | 0.3.2 | macOS | Zlib OR Apache-2.0 OR MIT |
+| [osakit](https://crates.io/crates/osakit/0.3.1) | 0.3.1 | macOS | MIT OR Apache-2.0 |
+| [reqwest](https://crates.io/crates/reqwest/0.13.5) | 0.13.5 | Windows, macOS | MIT OR Apache-2.0 |
+| [ring](https://crates.io/crates/ring/0.17.14) | 0.17.14 | Windows, macOS | Apache-2.0 AND ISC |
+| [rustls](https://crates.io/crates/rustls/0.23.48) | 0.23.48 | Windows, macOS | Apache-2.0 OR ISC OR MIT |
+| [rustls-pki-types](https://crates.io/crates/rustls-pki-types/1.16.0) | 1.16.0 | Windows, macOS | MIT OR Apache-2.0 |
+| [rustls-platform-verifier](https://crates.io/crates/rustls-platform-verifier/0.7.1) | 0.7.1 | Windows, macOS | MIT OR Apache-2.0 |
+| [rustls-webpki](https://crates.io/crates/rustls-webpki/0.103.17) | 0.103.17 | Windows, macOS | ISC |
+| [security-framework](https://crates.io/crates/security-framework/3.7.0) | 3.7.0 | macOS | MIT OR Apache-2.0 |
+| [security-framework-sys](https://crates.io/crates/security-framework-sys/2.17.0) | 2.17.0 | macOS | MIT OR Apache-2.0 |
+| [slab](https://crates.io/crates/slab/0.4.12) | 0.4.12 | Windows, macOS | MIT |
+| [subtle](https://crates.io/crates/subtle/2.6.1) | 2.6.1 | Windows, macOS | BSD-3-Clause |
+| [sync_wrapper](https://crates.io/crates/sync_wrapper/1.0.2) | 1.0.2 | Windows, macOS | Apache-2.0 |
+| [system-configuration](https://crates.io/crates/system-configuration/0.7.0) | 0.7.0 | macOS | MIT OR Apache-2.0 |
+| [system-configuration-sys](https://crates.io/crates/system-configuration-sys/0.6.0) | 0.6.0 | macOS | MIT OR Apache-2.0 |
+| [tar](https://crates.io/crates/tar/0.4.46) | 0.4.46 | macOS | MIT OR Apache-2.0 |
+| [tauri-plugin-process](https://crates.io/crates/tauri-plugin-process/2.4.0) | 2.4.0 | Windows, macOS | Apache-2.0 OR MIT |
+| [tauri-plugin-updater](https://crates.io/crates/tauri-plugin-updater/2.14.1) | 2.14.1 | Windows, macOS | Apache-2.0 OR MIT |
+| [tokio-rustls](https://crates.io/crates/tokio-rustls/0.26.6) | 0.26.6 | Windows, macOS | MIT OR Apache-2.0 |
+| [tokio-util](https://crates.io/crates/tokio-util/0.7.20) | 0.7.20 | Windows, macOS | MIT |
+| [tower](https://crates.io/crates/tower/0.5.3) | 0.5.3 | Windows, macOS | MIT |
+| [tower-http](https://crates.io/crates/tower-http/0.6.11) | 0.6.11 | Windows, macOS | MIT |
+| [tower-layer](https://crates.io/crates/tower-layer/0.3.3) | 0.3.3 | Windows, macOS | MIT |
+| [tower-service](https://crates.io/crates/tower-service/0.3.3) | 0.3.3 | Windows, macOS | MIT |
+| [try-lock](https://crates.io/crates/try-lock/0.2.5) | 0.2.5 | Windows, macOS | MIT |
+| [untrusted](https://crates.io/crates/untrusted/0.9.0) | 0.9.0 | Windows, macOS | ISC |
+| [want](https://crates.io/crates/want/0.3.2) | 0.3.2 | Windows, macOS | MIT |
+| [xattr](https://crates.io/crates/xattr/1.7.0) | 1.7.0 | macOS | MIT OR Apache-2.0 |
+| [zeroize](https://crates.io/crates/zeroize/1.9.2) | 1.9.2 | Windows, macOS | Apache-2.0 OR MIT |
 
 ## Repository content
 

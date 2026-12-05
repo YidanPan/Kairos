@@ -1,0 +1,9 @@
+{
+  "identifier": "updates",
+  "description": "Restart Kairos on Apple Silicon after a verified update.",
+  "windows": ["main"],
+  "platforms": ["macOS"],
+  "permissions": [
+    "process:allow-restart"
+  ]
+}

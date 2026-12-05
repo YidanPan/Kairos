@@ -178,7 +178,34 @@ with sqlite3.connect(os.environ['KAIROS_TEST_DATABASE']) as db:
     while (-not ((Test-Path -LiteralPath $exe -PathType Leaf) -and
             (Get-FileHash -LiteralPath $exe -ErrorAction SilentlyContinue).Hash -eq $expected -and
             (Test-Path -LiteralPath (Join-Path $installedNotices 'sbom.cdx.json') -PathType Leaf))) {
-        if ((Get-Date) -ge $deadline) { throw 'The updater did not install the validated candidate' }
+        if ((Get-Date) -ge $deadline) {
+            $actualHash = if (Test-Path -LiteralPath $exe -PathType Leaf) { (Get-FileHash -LiteralPath $exe).Hash } else { 'missing' }
+            $noticeCount = @(Get-ChildItem -LiteralPath $installedNotices -File -ErrorAction SilentlyContinue).Count
+            $backupCount = @(Get-ChildItem -LiteralPath (Join-Path $appData 'backups') -File -ErrorAction SilentlyContinue).Count
+            Write-Output "Updater state: installed image SHA-256 $actualHash; expected $expected; notices $noticeCount; backups $backupCount"
+            try {
+                $processes = @(Get-CimInstance Win32_Process -Filter "Name LIKE '%-installer.exe'" -OperationTimeoutSec 5 |
+                    Where-Object { $_.CommandLine -like "*$install*" })
+                Add-Type -AssemblyName UIAutomationClient
+                foreach ($process in $processes) {
+                    Write-Output "Updater process $($process.Name) with PID $($process.ProcessId)"
+                    $condition = [System.Windows.Automation.PropertyCondition]::new(
+                        [System.Windows.Automation.AutomationElement]::ProcessIdProperty, [int]$process.ProcessId)
+                    $scope = [System.Windows.Automation.TreeScope]
+                    $root = [System.Windows.Automation.AutomationElement]::RootElement
+                    foreach ($window in $root.FindAll($scope::Children, $condition)) {
+                        Write-Output "Updater window: $($window.Current.Name)"
+                        $names = @($window.FindAll($scope::Descendants,
+                            [System.Windows.Automation.Condition]::TrueCondition) | ForEach-Object { $_.Current.Name } |
+                            Where-Object { $_ } | Select-Object -First 20)
+                        if ($names) { Write-Output ($names -join ' | ') }
+                    }
+                }
+            } catch {
+                Write-Output "Unable to collect the installer window state: $($_.Exception.Message)"
+            }
+            throw 'The updater did not install the validated candidate'
+        }
         Start-Sleep -Milliseconds 250
     }
     Assert-InstalledNotices

@@ -33,7 +33,9 @@ function compile() {
   const source = join(build, 'upstream');
   const cargoTarget = join(build, 'target');
   mkdirSync(source);
-  run('tar.exe', ['-xf', archive, '-C', source, '--strip-components=1']);
+  // Git Bash may put GNU tar first, where D: is parsed as a remote archive.
+  const nativeTar = join(process.env.SystemRoot, 'System32', 'tar.exe');
+  run(nativeTar, ['-xf', archive, '-C', source, '--strip-components=1']);
   writeFileSync(join(source, 'Cargo.lock'), text(lock));
   const cargoHome = resolve(process.env.CARGO_HOME ?? join(homedir(), '.cargo'));
   const flags = [

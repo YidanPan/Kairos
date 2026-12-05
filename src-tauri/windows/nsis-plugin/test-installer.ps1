@@ -116,9 +116,20 @@ if ((Test-Path -LiteralPath $appData) -or (Test-Path -LiteralPath $defaultInstal
 $install = Join-Path $scratch 'product'
 $exe = Join-Path $install 'kairos.exe'
 $uninstall = Join-Path $install 'uninstall.exe'
+$installedNotices = Join-Path $install 'licenses/nsis-plugin'
+
+function Assert-InstalledNotices {
+    Get-ChildItem -LiteralPath (Join-Path $target 'notices') -File | ForEach-Object {
+        $actual = Join-Path $installedNotices $_.Name
+        if ((Get-FileHash -LiteralPath $actual).Hash -ne (Get-FileHash -LiteralPath $_.FullName).Hash) {
+            throw "Installed NSIS plugin evidence differs: $($_.Name)"
+        }
+    }
+}
 
 Invoke-Setup $candidate "/S /D=$install"
 if ((Get-FileHash -LiteralPath $exe).Hash -ne $expected) { throw 'Fresh installation did not install the validated candidate' }
+Assert-InstalledNotices
 Invoke-Setup $uninstall '/S'
 Assert-Uninstalled $exe
 Write-Output 'PASS: NSIS fresh installation and removal'
@@ -158,6 +169,7 @@ with sqlite3.connect(os.environ['KAIROS_TEST_DATABASE']) as db:
     Invoke-Setup $candidate "/S /UPDATE /D=$install"
     if (-not $old.WaitForExit(10000)) { throw 'The installer did not close the running previous app' }
     if ((Get-FileHash -LiteralPath $exe).Hash -ne $expected) { throw 'The candidate did not replace the running preview' }
+    Assert-InstalledNotices
     $snapshots = @(Get-ChildItem -LiteralPath (Join-Path $appData 'backups') -Filter 'Kairos-*.sqlite3' -File |
         Where-Object Name -NotIn $before)
     if (-not $snapshots) { throw 'Upgrade did not create a safety snapshot' }
@@ -179,7 +191,7 @@ for name in ('KAIROS_TEST_DATABASE', 'KAIROS_TEST_SNAPSHOT'):
 $databaseHash = (Get-FileHash -LiteralPath $database).Hash
 Invoke-Setup $uninstall '/S'
 Assert-Uninstalled $exe
-if ((Get-FileHash -LiteralPath $database).Hash -ne $databaseHash) {
-    throw 'Candidate uninstall did not preserve the isolated database'
+if ((Test-Path -LiteralPath $installedNotices) -or (Get-FileHash -LiteralPath $database).Hash -ne $databaseHash) {
+    throw 'Candidate uninstall did not remove the plugin notices and preserve the isolated database'
 }
 Write-Output 'PASS: candidate uninstalled with byte-identical user database'

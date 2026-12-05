@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | 旧 NSIS 样本 | FAIL | 基线 `3c99433b` 的本地 `Kairos_1.0.0_x64-setup.exe`，SHA-256 `0232086a65866fb68dd02e3f834228b7d07c116458137ab0ad430c9b4048d313`，解包缺少许可和源码说明。 |
 | 上轮随包许可核验 | PASS | `ebedbd0` 的本地 NSIS 候选 SHA-256 `d417a447e8d64620d0855957532f137dc61027a926d4c034749e772deea120f1`。该包的基础许可资源通过核对，插件仍为历史官方 DLL。 |
-| 本轮重建的 NSIS 实包 | PASS | 本地 `Kairos_1.0.0_x64-setup.exe` SHA-256 `ff606d609659c92fc60b89de57c7d61bc1fd267459c9292fe87ab4123057ed9c`。解包比对五份基础许可资源、四份插件证据、新 x86 DLL 及包内应用的 SQLite 3.54.1。 |
+| 本轮重建的 NSIS 实包 | PASS | 本地 `Kairos_1.0.0_x64-setup.exe` SHA-256 `0a4c5910a7f472a8ae8df5981d101f40b2076163c8efb6773cc9a1fb0b236642`。解包比对五份基础许可资源、四份插件证据、新 x86 DLL 及包内应用的 SQLite 3.54.1。 |
 | 重建的 arm64 App/DMG | CI | Apple Silicon CI 构建、校验并只读挂载 DMG，逐字节比对独立 App 和 DMG 内置 App 的全部五份许可资源。产物 SHA-256、标识符、架构、SQLite 和启动冒烟结果关联到同一提交。 [PR Checks](https://github.com/YidanPan/Kairos/pull/7/checks) |
 | MPL 源码随包可用 | PASS | `option-ext 0.2.0` 在两端发布依赖图中。实际未修改源码归档与 `Cargo.lock` 哈希一致，保留 MPL 2.0 文本和下载方式。Windows 随包交付已解包验证，macOS 随包核验见 CI。 [对应源码说明](../../src-tauri/release-notices/SOURCES.md) |
 | 历史官方 Tauri NSIS 插件 | 历史证据缺口 | 官方 DLL 的原始锁文件或 SBOM 未公开。当前候选改用锁定重建的插件。 |
@@ -51,7 +51,7 @@ Tauri CLI 2.12.6 固定下载的 [NSIS 工具包](https://github.com/tauri-apps/
 | 工具链 | Rust `1.100.0`、`i686-pc-windows-msvc`、Release、`--locked`。`rust-lld` 使用 `/Brepro`、`/debug:none` 和路径重映射。插件是 x86，应用程序仍为 x64。 |
 | 分发证据 | Windows 包安装 `licenses/nsis-plugin/` 下的 `Cargo.lock`、`build.json`、`sbom.cdx.json`、`licenses.txt`。SBOM 根据实际 Cargo 构建记录及目标解析图生成，带有注册表源码归档哈希和实际 DLL 哈希。许可正文包含源码版权、依赖许可及 Rust 工具链通知。 |
 
-在 [构建目录](../../src-tauri/windows/nsis-plugin/README.md) 保留了锁文件、校验过的原始源码和 Tauri 模板。打包前只替换模板的一条 `!addplugindir` 指令。Tauri 原有下载与缓存校验仍然生效。独立重建的 DLL 必须与审核哈希相同，最终安装器另记产物哈希。Windows CI 解包比对 DLL、锁、许可和 SBOM，并将安装、覆盖升级、退出、快照和卸载测试限定在干净的 GitHub 托管账户中。
+在 [构建目录](../../src-tauri/windows/nsis-plugin/README.md) 保留了锁文件、校验过的原始源码和 Tauri 模板。生成的模板替换一条 `!addplugindir` 指令，并管理四份随包证据的安装和卸载。Tauri 原有下载与缓存校验仍然生效。独立重建的 DLL 必须与审核哈希相同，最终安装器另记产物哈希。Windows CI 解包比对 DLL、锁、许可和 SBOM，并将安装、覆盖升级、退出、快照和卸载测试限定在干净的 GitHub 托管账户中。
 
 ## 素材版权审计清单
 

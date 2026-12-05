@@ -2,7 +2,7 @@
 
 The Windows installer uses the `nsis_tauri_utils` 0.5.3 source at commit `13d9edd27b69310e108d6fbd49f90992f8a05390`. `upstream-13d9edd.tar.gz` is the unmodified upstream archive and contains the upstream MIT and Apache-2.0 licenses. `Cargo.lock` is Kairos's lock for this rebuild. It records no information about the historical upstream binary.
 
-`tauri-2.12.6-installer.nsi` is the unmodified Tauri CLI 2.12.6 template under the Tauri MIT or Apache-2.0 license. `prepare.mjs` verifies the template and source hashes, compiles the plugin, and renders a copy of the template with a single plugin-directory change. Tauri still prepares its normal NSIS tools and validates its cached official DLL. `makensis` gets the rebuilt plugin from the worktree path in the rendered template.
+`tauri-2.12.6-installer.nsi` is the unmodified Tauri CLI 2.12.6 template under the Tauri MIT or Apache-2.0 license. `prepare.mjs` verifies the template and source hashes, compiles the plugin, and renders a copy of the template. The changes select the rebuilt plugin and install or remove its generated evidence files. Tauri still prepares its normal NSIS tools and validates its cached official DLL. Bare Cargo builds and tests do not need generated installer assets.
 
 ```powershell
 rustup toolchain install 1.100.0 --profile minimal --target x86_64-pc-windows-msvc

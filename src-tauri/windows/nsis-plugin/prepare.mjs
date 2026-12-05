@@ -172,6 +172,7 @@ if (!existsSync(targetLib)) throw new Error('Run rustup target add --toolchain '
 const sysroot = run('rustc', ['+' + toolchain, '--print', 'sysroot']).trim();
 const plugins = join(output, 'plugins');
 const notices = join(output, 'notices');
+const noticeNames = ['Cargo.lock', 'build.json', 'licenses.txt', 'sbom.cdx.json'];
 mkdirSync(plugins, { recursive: true });
 mkdirSync(notices, { recursive: true });
 const build = compile();
@@ -181,6 +182,13 @@ if (checkRebuild && sha256(readFileSync(compile().binary)) !== sha256(readFileSy
 }
 const hash = writeEvidence(build, notices, sysroot);
 copyFileSync(build.binary, join(plugins, 'nsis_tauri_utils.dll'));
-writeFileSync(join(output, 'installer.nsi'),
-  template.replace(stockPath, '!addplugindir /x86-unicode "' + plugins + '"'));
+const destination = 'licenses\\nsis-plugin';
+const install = ['  CreateDirectory "$INSTDIR\\' + destination + '"',
+  ...noticeNames.map((name) => '  File "/oname=' + destination + '\\' + name + '" "' + join(notices, name) + '"')];
+const uninstall = [...noticeNames.map((name) => '  Delete "$INSTDIR\\' + destination + '\\' + name + '"'),
+  '  RMDir "$INSTDIR\\' + destination + '"'];
+writeFileSync(join(output, 'installer.nsi'), template
+  .replace(stockPath, '!addplugindir /x86-unicode "' + plugins + '"')
+  .replace('  ; Copy resources\n', '  ; Copy audited NSIS plugin evidence\n' + install.join('\n') + '\n  ; Copy resources\n')
+  .replace('  ; Delete resources\n', '  ; Delete audited NSIS plugin evidence\n' + uninstall.join('\n') + '\n  ; Delete resources\n'));
 process.stdout.write('Audited NSIS DLL SHA-256: ' + hash + (checkRebuild ? ' (clean rebuild matched)' : '') + '\n');

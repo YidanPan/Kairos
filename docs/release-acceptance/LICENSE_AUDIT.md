@@ -7,11 +7,13 @@
 | 旧 NSIS 样本 | FAIL | 基线 `3c99433b` 的本地 `Kairos_1.0.0_x64-setup.exe`，SHA-256 `0232086a65866fb68dd02e3f834228b7d07c116458137ab0ad430c9b4048d313`，解包缺少许可和源码说明。 |
 | 上轮随包许可核验 | PASS | `ebedbd0` 的本地 NSIS 候选 SHA-256 `d417a447e8d64620d0855957532f137dc61027a926d4c034749e772deea120f1`。该包的基础许可资源通过核对，插件仍为历史官方 DLL。 |
 | 本轮重建的 NSIS 实包 | PASS | 本地 `Kairos_1.0.0_x64-setup.exe` SHA-256 `695daf868869b7f79e43b5a50dff0088777175295ea7da6f118292bc7ad21d00`。解包比对五份基础许可资源、四份插件证据、新 x86 DLL 及包内应用的 SQLite 3.54.1。 |
-| 重建的 arm64 App/DMG | CI | Apple Silicon CI 构建、校验并只读挂载 DMG，逐字节比对独立 App 和 DMG 内置 App 的全部五份许可资源。产物 SHA-256、标识符、架构、SQLite 和启动冒烟结果关联到同一提交。 [PR Checks](https://github.com/YidanPan/Kairos/pull/7/checks) |
+| 重建的 arm64 App/DMG | PASS | Apple Silicon CI 实际构建 App 和 DMG，验证 arm64、`app.kairos.desktop`、SQLite 3.54.1 和启动建库。只读挂载 DMG 后，逐字节比对两份 App 的五份许可资源。DMG SHA-256 `2028c7b0b24dfe31af4c3d0ddbed80634078628361f679c847ed68c407aaa919`。 [Apple Silicon CI](https://github.com/YidanPan/Kairos/actions/runs/47462892605/job/145492481783) |
 | MPL 源码随包可用 | PASS | `option-ext 0.2.0` 在两端发布依赖图中。实际未修改源码归档与 `Cargo.lock` 哈希一致，保留 MPL 2.0 文本和下载方式。Windows 随包交付已解包验证，macOS 随包核验见 CI。 [对应源码说明](../../src-tauri/release-notices/SOURCES.md) |
 | 历史官方 Tauri NSIS 插件 | 历史证据缺口 | 官方 DLL 的原始锁文件或 SBOM 未公开。当前候选改用锁定重建的插件。 |
-| 当前 NSIS 插件及许可材料 | CI | 本地完成锁定重建、两次同哈希检查、实包核对及插件探针。最终提交的安装、覆盖升级和卸载由 [Windows CI](https://github.com/YidanPan/Kairos/pull/7/checks) 执行。 |
+| 当前 NSIS 插件及许可材料 | PASS | 本地与 Windows runner 各两次干净重建，所得 DLL 哈希一致。CI 解包比对五份基础许可与四份插件证据，并通过全新安装、运行中旧版的覆盖升级、关闭旧进程、安全快照、数据保留和卸载。CI 的 NSIS SHA-256 `ec33be6555a194f55fbd753e779f0054b86d7afaf505fb28d1ed510fdc4f84b8`。 [Windows CI](https://github.com/YidanPan/Kairos/actions/runs/47462892605/job/145492481366) |
 | 当前展示及打包素材 | PASS | 原创矢量图标和隔离环境实拍截图已替换旧素材。[素材溯源报告](VISUAL_ASSET_PROVENANCE.md) |
+
+上述托管构建及回归对应产品提交 `2988499fa58442e3845f6f9b99c10a710725d37f`，Ubuntu、Windows 和 macOS 三项均通过。后续提交的状态以 PR Checks 为准。 [三平台 CI](https://github.com/YidanPan/Kairos/actions/runs/47462892605)
 
 ## 实际分发内容及证据边界
 

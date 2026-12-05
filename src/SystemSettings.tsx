@@ -1,27 +1,31 @@
+import { useI18n } from './i18n/context.js';
 import { useState } from 'react';
 import { isMac, saveBehavior, setClickThrough, setLaunchAtLogin } from './desktop';
 import type { Behavior, Integration, StartupPage, WindowMode } from './desktop';
 
 const shortcuts = [
-  ['Show or hide', 'T'], ['New task', 'N'], ['Search', 'F'], ['Settings', 'S'], ['Restore mouse interaction', 'R'],
-];
+  ['Show or hide', 'shortcutShow', 'T'], ['New task', 'newTask', 'N'], ['Search', 'search', 'F'],
+  ['Settings', 'settings', 'S'], ['Restore mouse interaction', 'shortcutRestoreMouse', 'R'],
+] as const;
 
 export function SystemSettings({ system, onUpdate }: {
   system: Integration;
   onUpdate: (update: Partial<Integration>) => void;
 }) {
+  const { t } = useI18n();
   const [whitelist, setWhitelist] = useState(system.preferences.whitelist.join('\n'));
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState(false);
   const preferences = system.preferences;
 
   async function update(action: () => Promise<Partial<Integration>>) {
     setBusy(true);
     try {
       onUpdate(await action());
-      setError('');
+      setError(false);
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : String(reason));
+      console.error('Kairos behavior:', reason);
+      setError(true);
     } finally {
       setBusy(false);
     }
@@ -35,37 +39,37 @@ export function SystemSettings({ system, onUpdate }: {
     });
   }
 
-  return <section className="appearance-settings system-settings" aria-label="Behavior">
-    <h2>Behavior</h2>
+  return <section className="appearance-settings system-settings" aria-label={t('behavior')}>
+    <h2>{t('behavior')}</h2>
     <fieldset disabled={busy}>
-      <label>Launch at login<input type="checkbox" checked={system.startup ?? false} disabled={system.startup === null}
+      <label>{t('launchAtLogin')}<input type="checkbox" checked={system.startup ?? false} disabled={system.startup === null}
         onChange={(event) => { const checked = event.target.checked; void update(async () => ({ startup: await setLaunchAtLogin(checked) })); }} /></label>
-      <label>Startup page<select value={preferences.startupPage} onChange={(event) => save({ startupPage: event.target.value as StartupPage })}>
-        <option value="tasks">Tasks</option><option value="completed">Completed</option><option value="statistics">Statistics</option>
+      <label>{t('startupPage')}<select value={preferences.startupPage} onChange={(event) => save({ startupPage: event.target.value as StartupPage })}>
+        <option value="tasks">{t('tasks')}</option><option value="completed">{t('completed')}</option><option value="statistics">{t('statistics')}</option>
       </select></label>
-      <label>Window mode<select value={preferences.windowMode} onChange={(event) => save({ windowMode: event.target.value as WindowMode })}>
-        <option value="smart">Smart</option><option value="desktop">{isMac ? 'Normal' : 'Desktop'}</option><option value="alwaysOnTop">Always on Top</option>
+      <label>{t('windowMode')}<select value={preferences.windowMode} onChange={(event) => save({ windowMode: event.target.value as WindowMode })}>
+        <option value="smart">{t('smart')}</option><option value="desktop">{t(isMac ? 'normalWindow' : 'desktopWindow')}</option><option value="alwaysOnTop">{t('alwaysOnTop')}</option>
       </select></label>
       {preferences.windowMode === 'smart' && <form className="task-form smart-preferences" onSubmit={(event) => {
         event.preventDefault();
         save({ whitelist: whitelist.split('\n') });
       }}>
-        <label>Smart mode whitelist<textarea rows={2} value={whitelist} placeholder={isMac ? 'Safari\ncom.apple.TextEdit' : 'example.exe'}
+        <label>{t('smartWhitelist')}<textarea rows={2} value={whitelist} placeholder={isMac ? 'Safari\ncom.apple.TextEdit' : 'example.exe'}
           onChange={(event) => setWhitelist(event.target.value)} /></label>
-        <p className="task-hint">{isMac ? 'One app name or bundle ID per line.' : 'One .exe filename per line.'} Leave empty to allow all apps.</p>
-        <button type="submit" disabled={whitelist === preferences.whitelist.join('\n')}>Save whitelist</button>
+        <p className="task-hint">{t(isMac ? 'macWhitelistHint' : 'winWhitelistHint')}</p>
+        <button type="submit" disabled={whitelist === preferences.whitelist.join('\n')}>{t('saveWhitelist')}</button>
       </form>}
-      <label>Click-through<input type="checkbox" checked={system.clickThrough}
+      <label>{t('clickThrough')}<input type="checkbox" checked={system.clickThrough}
         onChange={(event) => { const checked = event.target.checked; void update(async () => ({ clickThrough: await setClickThrough(checked) })); }} /></label>
-      <p className="task-hint">Choose Restore Mouse Interaction from the {isMac ? 'Kairos menu bar icon' : 'tray'} to turn click-through off.</p>
+      <p className="task-hint">{t(isMac ? 'macClickThroughHint' : 'winClickThroughHint')}</p>
     </fieldset>
     <details className="integration-shortcuts">
-      <summary>Global shortcuts</summary>
-      <dl>{shortcuts.map(([label, key]) => <div key={label}><dt>{label}</dt>
-        <dd>{system.unavailableShortcuts.includes(label) ? 'Unavailable' : <kbd>{isMac ? '⌘⌥⇧' : 'Ctrl+Alt+Shift+'}{key}</kbd>}</dd>
+      <summary>{t('globalShortcuts')}</summary>
+      <dl>{shortcuts.map(([id, label, key]) => <div key={id}><dt>{t(label)}</dt>
+        <dd>{system.unavailableShortcuts.includes(id) ? t('unavailable') : <kbd>{isMac ? '⌘⌥⇧' : 'Ctrl+Alt+Shift+'}{key}</kbd>}</dd>
       </div>)}</dl>
     </details>
-    {system.unavailableShortcuts.length > 0 && <p className="task-hint" role="status">Some shortcuts are unavailable. Use the {isMac ? 'menu bar' : 'tray'} or task panel.</p>}
-    {error && <p className="status" role="alert">{error}</p>}
+    {system.unavailableShortcuts.length > 0 && <p className="task-hint" role="status">{t(isMac ? 'macShortcutUnavailable' : 'winShortcutUnavailable')}</p>}
+    {error && <p className="status" role="alert">{t('behaviorFailed')}</p>}
   </section>;
 }

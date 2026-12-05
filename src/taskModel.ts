@@ -143,10 +143,10 @@ export function taskSection(task: Task, now: Date, today = localDay(now)): Secti
 export function taskStatus(task: Task, now: Date, today = localDay(now)) {
   if (isOverdue(task, now) && task.dueDate) {
     const days = Math.round((Date.parse(today) - Date.parse(task.dueDate)) / 86_400_000);
-    return days > 0 ? `Overdue ${days} ${days === 1 ? 'day' : 'days'}` : 'Overdue';
+    return { kind: 'overdue', days } as const;
   }
-  if (task.rescheduledOn === today || (task.scheduledDate && task.scheduledDate < today)) return 'Rescheduled';
-  return '';
+  if (task.rescheduledOn === today || (task.scheduledDate && task.scheduledDate < today)) return { kind: 'rescheduled' } as const;
+  return null;
 }
 
 export function groupTasks(tasks: Task[], mode: SortMode, now: Date) {

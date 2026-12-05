@@ -6,19 +6,29 @@ use tauri::AppHandle;
 use tauri_plugin_notification::{Action, ActionType, NotificationExt};
 
 use super::{activation, Notice, Result};
+use crate::language::{self, Locale};
 
-const ACTIONS: &str = "kairos-reminder";
+fn actions_id(locale: Locale) -> &'static str {
+    match locale {
+        Locale::English => "kairos-reminder",
+        Locale::Chinese => "kairos-reminder-zh-CN",
+    }
+}
 const TOKEN: &str = "kairos-activation-token";
 
 pub(crate) fn setup(app: &AppHandle) -> tauri_plugin_notification::Result<()> {
-    app.notification()
-        .register_action_types(vec![ActionType::builder(ACTIONS)
+    let categories = [Locale::English, Locale::Chinese].map(|locale| {
+        let text = locale.strings();
+        ActionType::builder(actions_id(locale))
             .actions(vec![
-                Action::builder("open", "Open Task").build(),
-                Action::builder("snooze", "Snooze").build(),
-                Action::builder("complete", "Complete").build(),
+                Action::builder("open", &text.open_task).build(),
+                Action::builder("snooze", &text.snooze).build(),
+                Action::builder("complete", &text.complete).build(),
             ])
-            .build()])?;
+            .build()
+    });
+    app.notification()
+        .register_action_types(categories.to_vec())?;
 
     let handle = app.clone();
     app.notification().on_action(move |event| {
@@ -41,17 +51,14 @@ pub(crate) fn setup(app: &AppHandle) -> tauri_plugin_notification::Result<()> {
 
 pub(super) fn show(app: &AppHandle, db: &Connection, notice: Notice, custom: bool) -> Result<()> {
     let token = activation::issue(db, notice.id, Local::now().timestamp())?;
-    let body = if notice.count > 1 {
-        format!("{} reminders due", notice.count)
-    } else {
-        "Task reminder".to_owned()
-    };
+    let locale = language::locale(app);
+    let body = locale.strings().reminder_body(notice.count);
     let mut builder = app
         .notification()
         .builder()
         .title(notice.title)
         .body(body)
-        .action_type_id(ACTIONS)
+        .action_type_id(actions_id(locale))
         .extra(TOKEN, token);
     if !notice.silent && !custom {
         builder = builder.sound("default");

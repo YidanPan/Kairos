@@ -20,6 +20,8 @@ Current zero-cost candidates use unsigned Windows NSIS and an ad-hoc Apple Silic
 | [scheduler](https://www.npmjs.com/package/scheduler/v/0.28.0) | 0.28.0 | MIT |
 | [@tauri-apps/plugin-process](https://www.npmjs.com/package/@tauri-apps/plugin-process/v/2.4.0) | 2.4.0 | Apache-2.0 OR MIT |
 
+Kairos Greeting SC is a seven-glyph WOFF2 subset of Noto Serif SC 2.003-H1, instantiated at weight 450 and renamed for the built-in Simplified Chinese greetings. Noto Serif SC identifies Adobe (2017–2024) in the font copyright metadata. The subset retains the SIL Open Font License 1.1 and its upstream notice, packaged as `licenses/Kairos-Greeting-SC-OFL.txt`. [Pinned Google Fonts source](https://github.com/google/fonts/tree/4662aa00aa3cbe69de11428b65ead922c2ab9683/ofl/notoserifsc) · [Packaged license](src-tauri/release-notices/Kairos-Greeting-SC-OFL.txt)
+
 ### React, React DOM, and Scheduler
 
 The three packages include the same MIT notice.
@@ -289,6 +291,7 @@ This table records declared license terms for the locked normal dependency graph
 | [syn](https://docs.rs/crate/syn/2.0.119/source/) | 2.0.119 | MIT OR Apache-2.0 | Windows and macOS |
 | [syn](https://docs.rs/crate/syn/3.0.10/source/) | 3.0.10 | MIT OR Apache-2.0 | Windows and macOS |
 | [synstructure](https://docs.rs/crate/synstructure/0.14.0/source/) | 0.14.0 | MIT | Windows and macOS |
+| [sys-locale](https://docs.rs/crate/sys-locale/0.3.2/source/) | 0.3.2 | MIT OR Apache-2.0 | Windows and macOS |
 | [tao](https://docs.rs/crate/tao/0.37.3/source/) | 0.37.3 | Apache-2.0 | Windows and macOS |
 | [tauri](https://docs.rs/crate/tauri/2.12.7/source/) | 2.12.7 | Apache-2.0 OR MIT | Windows and macOS |
 | [tauri-codegen](https://docs.rs/crate/tauri-codegen/2.7.6/source/) | 2.7.6 | Apache-2.0 OR MIT | Windows and macOS |

@@ -103,7 +103,11 @@ Kairos 采用零成本分发。Windows NSIS 安装包没有 Authenticode 签名�
 
 ## 应用更新
 
-使用 1.0.0 预览版的用户需要手动安装首个带应用内更新功能的稳定版。此后可在 **Settings → App Updates → Check for Updates** 检查更新。Kairos 会显示更新说明，并在确认后才开始下载。更新沿用原有应用标识符和本地数据目录。[更新指南](docs/auto-updater/README.md)
+使用 1.0.0 预览版的用户需要手动安装首个带应用内更新功能的稳定版。此后可在 **设置 → 应用更新 → 检查更新** 检查更新。Kairos 会显示更新说明，并在确认后才开始下载。更新沿用原有应用标识符和本地数据目录。[更新指南](docs/auto-updater/README.md)
+
+## 界面语言
+
+在**设置 → 语言**中选择**跟随系统**、**简体中文**或 **English**。切换即时生效，应用会记住你的选择。系统语言暂无对应翻译时，使用英文界面。[国际化开发指南](docs/internationalization.md)
 
 ## 开发
 

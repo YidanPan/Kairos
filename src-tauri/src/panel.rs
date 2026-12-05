@@ -8,7 +8,7 @@ use tauri::{
     App, AppHandle, Manager, WebviewWindow,
 };
 
-use crate::{integration, storage};
+use crate::{integration, language, storage};
 
 type SetupError = Box<dyn std::error::Error>;
 const GREETING_KEY: &str = "daily-greeting";
@@ -75,17 +75,34 @@ pub async fn save_daily_greeting(
     .map_err(|error| error.to_string())?
 }
 
+struct TrayLabels {
+    show: MenuItem<tauri::Wry>,
+    settings: MenuItem<tauri::Wry>,
+    restore: MenuItem<tauri::Wry>,
+    exit: MenuItem<tauri::Wry>,
+}
+
+pub(crate) fn update_tray_labels(app: &AppHandle, locale: language::Locale) -> tauri::Result<()> {
+    let labels = app.state::<TrayLabels>();
+    let strings = locale.strings();
+    labels.show.set_text(&strings.show_window)?;
+    labels.settings.set_text(&strings.settings)?;
+    labels.restore.set_text(&strings.restore_mouse)?;
+    labels.exit.set_text(&strings.exit)
+}
+
 pub fn setup(app: &mut App) -> Result<(), SetupError> {
-    let show = MenuItem::with_id(app, "show", "Show Window", true, None::<&str>)?;
-    let settings = MenuItem::with_id(app, "settings", "Settings", true, None::<&str>)?;
+    let strings = language::locale(app.handle()).strings();
+    let show = MenuItem::with_id(app, "show", &strings.show_window, true, None::<&str>)?;
+    let settings = MenuItem::with_id(app, "settings", &strings.settings, true, None::<&str>)?;
     let restore = MenuItem::with_id(
         app,
         "restore-interaction",
-        "Restore Mouse Interaction",
+        &strings.restore_mouse,
         true,
         None::<&str>,
     )?;
-    let exit = MenuItem::with_id(app, "exit", "Exit", true, None::<&str>)?;
+    let exit = MenuItem::with_id(app, "exit", &strings.exit, true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&show, &settings, &restore, &exit])?;
     let mut tray = TrayIconBuilder::with_id("kairos")
         .menu(&menu)
@@ -125,6 +142,12 @@ pub fn setup(app: &mut App) -> Result<(), SetupError> {
         }
     })
     .build(app)?;
+    app.manage(TrayLabels {
+        show,
+        settings,
+        restore,
+        exit,
+    });
     Ok(())
 }
 

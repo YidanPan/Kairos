@@ -2,12 +2,15 @@
 
 mod backup;
 mod integration;
+mod language;
 mod panel;
 mod reminders;
 mod storage;
 mod tasks;
 #[cfg(any(windows, target_os = "macos"))]
 mod updates;
+#[cfg(windows)]
+mod windows_upgrade;
 
 use serde::Serialize;
 use tauri::Manager;
@@ -45,23 +48,12 @@ fn main() {
         println!("{}", rusqlite::version());
         return;
     }
-    let context = tauri::generate_context!();
     #[cfg(windows)]
     if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--backup-before-update"))
     {
-        let result = std::env::var_os("APPDATA")
-            .ok_or_else(|| "Windows application data is unavailable.".to_owned())
-            .and_then(|directory| {
-                backup::before_update(
-                    &std::path::PathBuf::from(directory).join(&context.config().identifier),
-                )
-            });
-        if let Err(error) = result {
-            eprintln!("Kairos upgrade backup: {error}");
-            std::process::exit(1);
-        }
-        return;
+        std::process::exit(windows_upgrade::run(std::env::args_os().skip(2)));
     }
+    let context = tauri::generate_context!();
     let builder = tauri::Builder::default();
     #[cfg(any(windows, target_os = "macos"))]
     let builder = builder
@@ -87,6 +79,9 @@ fn main() {
     builder
         .setup(|app| {
             reminders::identify(app.handle());
+            language::setup(app.handle());
+            #[cfg(target_os = "macos")]
+            language::mac::set_app_menu(app.handle(), language::locale(app.handle()))?;
             panel::setup(app)?;
             integration::setup(app.handle())?;
             app.manage(backup::BackupState::default());
@@ -114,6 +109,7 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             storage_info,
+            language::language_settings,
             #[cfg(any(windows, target_os = "macos"))]
             updates::check_for_update,
             #[cfg(any(windows, target_os = "macos"))]

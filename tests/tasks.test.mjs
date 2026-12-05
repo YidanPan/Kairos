@@ -34,10 +34,10 @@ test('scheduled dates and deadline timestamps classify tasks independently', () 
   assert.equal(isOverdue(sameDay, new Date(2026, 10, 21, 23, 59)), true);
   const missed = task('missed', { scheduledDate: '2026-11-20', dueDate: '2026-11-24' });
   assert.equal(taskSection(missed, now), 'Today');
-  assert.equal(taskStatus(missed, now), 'Rescheduled');
+  assert.deepEqual(taskStatus(missed, now), { kind: 'rescheduled' });
   const late = task('late', { scheduledDate: '2026-11-24', dueDate: '2026-11-20' });
   assert.equal(taskSection(late, now), 'Today');
-  assert.equal(taskStatus(late, now), 'Overdue 1 day');
+  assert.deepEqual(taskStatus(late, now), { kind: 'overdue', days: 1 });
   assert.equal(isOverdue(task('done', { ...late, completedAt: '2026-11-20T09:00:00Z' }), now), false);
 });
 

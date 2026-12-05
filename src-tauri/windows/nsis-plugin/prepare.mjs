@@ -192,7 +192,30 @@ const install = ['  CreateDirectory "$INSTDIR\\' + destination + '"',
   ...noticeNames.map((name) => '  File "/oname=' + destination + '\\' + name + '" "' + join(notices, name) + '"')];
 const uninstall = [...noticeNames.map((name) => '  Delete "$INSTDIR\\' + destination + '\\' + name + '"'),
   '  RMDir "$INSTDIR\\' + destination + '"'];
+// Close a running app before the pre-install snapshot. An interactive version
+// change can also remove the old binaries on the maintenance page.
+const appCheck = '  !insertmacro CheckIfAppIsRunning "$INSTDIR\\${MAINBINARYNAME}.exe" "${PRODUCTNAME}"';
+const hook = ['  !ifmacrodef NSIS_HOOK_PREINSTALL', '    !insertmacro NSIS_HOOK_PREINSTALL', '  !endif'].join('\n');
+const installSequence = hook + '\n\n' + appCheck;
+const uninstallEntry = '  reinst_uninstall:\n';
+if (template.split(installSequence).length !== 2 || template.split(uninstallEntry).length !== 2) {
+  throw new Error('Review the pre-install backup points in the pinned NSIS template');
+}
+const beforeOldRemoval = [
+  '    !ifmacrodef NSIS_HOOK_PREINSTALL',
+  '      ${If} $R0 != 0',
+  '      ${OrIf} $WixMode = 1',
+  '        !insertmacro NSIS_HOOK_PREINSTALL',
+  '      ${EndIf}',
+  '    !endif',
+].join('\n');
 writeFileSync(join(output, 'installer.nsi'), template
+  .replace(installSequence, appCheck + '\n\n' + hook)
+  .replace(uninstallEntry, uninstallEntry + beforeOldRemoval + '\n')
+  .replace('\nSection Install\n', [
+    '', '!ifmacrodef KAIROS_DEFINE_BACKUP_FUNCTION', '  !insertmacro KAIROS_DEFINE_BACKUP_FUNCTION',
+    '!endif', '', 'Section Install', '',
+  ].join('\n'))
   .replace(stockPath, '!addplugindir /x86-unicode "' + plugins + '"')
   .replace('  ; Copy resources\n', '  ; Copy audited NSIS plugin evidence\n' + install.join('\n') + '\n  ; Copy resources\n')
   .replace('  ; Delete resources\n', '  ; Delete audited NSIS plugin evidence\n' + uninstall.join('\n') + '\n  ; Delete resources\n'));

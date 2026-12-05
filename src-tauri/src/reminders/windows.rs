@@ -90,7 +90,7 @@ impl Toasts {
                 )
             })
             .transpose()?;
-        let payload = toast_xml(&notice, custom, link.as_ref());
+        let payload = toast_xml(&notice, custom, link.as_ref(), crate::language::locale(app));
         document
             .LoadXml(&HSTRING::from(payload))
             .map_err(|error| error.to_string())?;
@@ -176,16 +176,18 @@ fn escape(value: &str) -> String {
         })
 }
 
-fn toast_xml(notice: &Notice, custom: bool, link: Option<&activation::Link>) -> String {
-    let body = if notice.count > 1 {
-        format!("{} reminders due", notice.count)
-    } else {
-        "Task reminder".into()
-    };
+fn toast_xml(
+    notice: &Notice,
+    custom: bool,
+    link: Option<&activation::Link>,
+    locale: crate::language::Locale,
+) -> String {
+    let strings = locale.strings();
+    let body = escape(&strings.reminder_body(notice.count));
     let deadline = notice
         .deadline
         .as_deref()
-        .map(|value| format!("<text>Due {}</text>", escape(value)))
+        .map(|value| format!("<text>{}</text>", escape(&strings.reminder_deadline(value))))
         .unwrap_or_default();
     let audio = if notice.silent || custom {
         "<audio silent=\"true\"/>"
@@ -203,8 +205,11 @@ fn toast_xml(notice: &Notice, custom: bool, link: Option<&activation::Link>) -> 
     let open = argument(Action::Open);
     let complete = argument(Action::Complete);
     let snooze = argument(Action::Snooze);
+    let snooze_label = escape(&strings.snooze);
+    let open_label = escape(&strings.open_task);
+    let complete_label = escape(&strings.complete);
     format!("<toast launch=\"{snooze}\"{activation}><visual><binding template=\"ToastGeneric\"><text>{}</text><text>{body}</text>{deadline}</binding></visual><actions>\
-         <action content=\"Snooze\" arguments=\"{snooze}\"{activation}/><action content=\"Open Task\" arguments=\"{open}\"{activation}/><action content=\"Complete\" arguments=\"{complete}\"{activation}/></actions>{audio}</toast>", escape(&notice.title))
+         <action content=\"{snooze_label}\" arguments=\"{snooze}\"{activation}/><action content=\"{open_label}\" arguments=\"{open}\"{activation}/><action content=\"{complete_label}\" arguments=\"{complete}\"{activation}/></actions>{audio}</toast>", escape(&notice.title))
 }
 
 pub(super) fn play(directory: &Path, sound: &[u8]) -> Result<()> {
@@ -244,7 +249,7 @@ mod tests {
             silent: true,
             native_status: "pending".into(),
         };
-        let xml = toast_xml(&notice, false, None);
+        let xml = toast_xml(&notice, false, None, crate::language::Locale::English);
         assert!(xml.contains("A &lt; B &amp; C"));
         assert!(!xml.contains('\u{0001}'));
         assert!(xml.contains("2 reminders due"));
@@ -256,12 +261,24 @@ mod tests {
             scheme: activation::scheme("app.kairos.test"),
             token: "1".repeat(32),
         };
-        let xml = toast_xml(&notice, false, Some(&link));
+        let xml = toast_xml(
+            &notice,
+            false,
+            Some(&link),
+            crate::language::Locale::English,
+        );
         assert!(xml.contains(&format!(
             "launch=\"{}\" activationType=\"protocol\"",
             link.uri(Action::Snooze)
         )));
         assert!(xml.contains("<actions><action content=\"Snooze\""));
+        let chinese = toast_xml(&notice, false, None, crate::language::Locale::Chinese);
+        assert!(chinese.contains("打开任务"));
+        assert!(chinese.contains("稍后提醒"));
+        assert!(chinese.contains("完成"));
+        assert!(chinese.contains("2026年11月22日 10:00"));
+        assert!(chinese.contains("A &lt; B &amp; C"));
+        assert!(chinese.contains("arguments=\"snooze\""));
         for (action, label) in [
             (Action::Complete, "Complete"),
             (Action::Snooze, "Snooze"),

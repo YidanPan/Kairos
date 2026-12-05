@@ -2,6 +2,7 @@
 
 mod backup;
 mod integration;
+mod language;
 mod panel;
 mod reminders;
 mod storage;
@@ -87,6 +88,9 @@ fn main() {
     builder
         .setup(|app| {
             reminders::identify(app.handle());
+            language::setup(app.handle());
+            #[cfg(target_os = "macos")]
+            language::mac::set_app_menu(app.handle(), language::locale(app.handle()))?;
             panel::setup(app)?;
             integration::setup(app.handle())?;
             app.manage(backup::BackupState::default());
@@ -114,6 +118,7 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             storage_info,
+            language::language_settings,
             #[cfg(any(windows, target_os = "macos"))]
             updates::check_for_update,
             #[cfg(any(windows, target_os = "macos"))]

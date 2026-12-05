@@ -1,3 +1,4 @@
+import { useI18n } from './i18n/context.js';
 import { useSyncExternalStore } from 'react';
 import { Channel, invoke } from '@tauri-apps/api/core';
 import { relaunch } from '@tauri-apps/plugin-process';
@@ -25,40 +26,41 @@ const updates = createUpdateController({
 });
 
 export function UpdateSettings() {
+  const { t, number } = useI18n();
   const state = useSyncExternalStore(updates.subscribe, updates.getSnapshot);
   const canCheck = ['idle', 'upToDate', 'deferred', 'error'].includes(state.stage);
   const percent = state.stage === 'downloading' && state.total
     ? Math.min(100, Math.floor(100 * state.received / state.total)) : undefined;
 
-  return <section className="appearance-settings update-settings" aria-label="App updates">
-    <h2>App Updates</h2>
-    {state.stage === 'idle' && <p className="task-hint">Check GitHub Releases for a new stable version of Kairos.</p>}
-    {state.stage === 'checking' && <p role="status">Checking for updates…</p>}
-    {state.stage === 'upToDate' && <p role="status">Kairos is up to date.</p>}
-    {state.stage === 'deferred' && <p role="status">Update postponed.</p>}
-    {state.stage === 'error' && <p className="status" role="alert">{state.message}</p>}
-    {canCheck && <button type="button" onClick={() => void updates.check()}>Check for Updates</button>}
+  return <section className="appearance-settings update-settings" aria-label={t('appUpdates')}>
+    <h2>{t('appUpdates')}</h2>
+    {state.stage === 'idle' && <p className="task-hint">{t('updateHint')}</p>}
+    {state.stage === 'checking' && <p role="status">{t('checkingUpdates')}</p>}
+    {state.stage === 'upToDate' && <p role="status">{t('upToDate')}</p>}
+    {state.stage === 'deferred' && <p role="status">{t('updateDeferred')}</p>}
+    {state.stage === 'error' && <p className="status" role="alert">{t(state.message)}</p>}
+    {canCheck && <button type="button" onClick={() => void updates.check()}>{t('checkUpdates')}</button>}
     {state.stage === 'available' && <>
-      <p role="status">Kairos {state.version} is available. You’re using {state.current}.</p>
-      <p className="update-notes">{state.notes?.trim() || 'Release notes are unavailable for this version.'}</p>
-      <p className="task-hint">{isMac ? 'You can restart Kairos after installation.' : 'Kairos will close when the Windows installer opens.'}</p>
+      <p role="status">{t('updateAvailable', { version: state.version, current: state.current })}</p>
+      <p className="update-notes">{state.notes?.trim() || t('noReleaseNotes')}</p>
+      <p className="task-hint">{t(isMac ? 'macInstallHint' : 'winInstallHint')}</p>
       <div className="update-actions">
-        <button type="button" onClick={() => void updates.install()}>Download and Install</button>
-        <button type="button" onClick={() => void updates.later()}>Later</button>
+        <button type="button" onClick={() => void updates.install()}>{t('downloadInstall')}</button>
+        <button type="button" onClick={() => void updates.later()}>{t('later')}</button>
       </div>
     </>}
     {state.stage === 'downloading' && <>
-      <p role="status">Downloading the update…</p>
-      <progress max={100} value={percent} aria-label="Update download progress" />
-      {percent !== undefined && <span className="task-hint">{percent}%</span>}
+      <p role="status">{t('downloadingUpdate')}</p>
+      <progress max={100} value={percent} aria-label={t('updateProgress')} />
+      {percent !== undefined && <span className="task-hint">{number(percent / 100, { style: 'percent' })}</span>}
     </>}
-    {state.stage === 'installing' && <p role="status">{isMac ? 'Installing the verified update…' : 'Opening the Windows installer…'}</p>}
+    {state.stage === 'installing' && <p role="status">{t(isMac ? 'installingUpdate' : 'openingInstaller')}</p>}
     {state.stage === 'restartRequired' && <>
-      <p role="status">Kairos {state.version} is installed. Restart Kairos to use it.</p>
-      {state.error && <p className="status" role="alert">{state.error}</p>}
+      <p role="status">{t('restartRequired', { version: state.version })}</p>
+      {state.error && <p className="status" role="alert">{t(state.error)}</p>}
       <div className="update-actions">
-        <button type="button" disabled={state.restarting} onClick={() => void updates.restart()}>Restart Now</button>
-        {!state.deferred && <button type="button" disabled={state.restarting} onClick={updates.restartLater}>Later</button>}
+        <button type="button" disabled={state.restarting} onClick={() => void updates.restart()}>{t('restartNow')}</button>
+        {!state.deferred && <button type="button" disabled={state.restarting} onClick={updates.restartLater}>{t('later')}</button>}
       </div>
     </>}
   </section>;

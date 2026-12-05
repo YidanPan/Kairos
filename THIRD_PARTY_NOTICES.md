@@ -289,6 +289,7 @@ This table records declared license terms for the locked normal dependency graph
 | [syn](https://docs.rs/crate/syn/2.0.119/source/) | 2.0.119 | MIT OR Apache-2.0 | Windows and macOS |
 | [syn](https://docs.rs/crate/syn/3.0.10/source/) | 3.0.10 | MIT OR Apache-2.0 | Windows and macOS |
 | [synstructure](https://docs.rs/crate/synstructure/0.14.0/source/) | 0.14.0 | MIT | Windows and macOS |
+| [sys-locale](https://docs.rs/crate/sys-locale/0.3.2/source/) | 0.3.2 | MIT OR Apache-2.0 | Windows and macOS |
 | [tao](https://docs.rs/crate/tao/0.37.3/source/) | 0.37.3 | Apache-2.0 | Windows and macOS |
 | [tauri](https://docs.rs/crate/tauri/2.12.7/source/) | 2.12.7 | Apache-2.0 OR MIT | Windows and macOS |
 | [tauri-codegen](https://docs.rs/crate/tauri-codegen/2.7.6/source/) | 2.7.6 | Apache-2.0 OR MIT | Windows and macOS |

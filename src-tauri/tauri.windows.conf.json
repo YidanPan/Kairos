@@ -5,7 +5,10 @@
   "bundle": {
     "licenseFile": "../LICENSE",
     "windows": {
-      "nsis": { "template": "target/kairos-nsis/installer.nsi" }
+      "nsis": {
+        "template": "target/kairos-nsis/installer.nsi",
+        "languages": ["English", "SimpChinese"]
+      }
     }
   }
 }

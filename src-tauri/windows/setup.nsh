@@ -1,4 +1,7 @@
-Var KairosHasData
+﻿Var KairosHasData
+
+LangString KairosBackupFailed 1033 "Kairos could not back up the existing data. Check the backup folder and try again."
+LangString KairosBackupFailed 2052 "Kairos 无法备份现有数据。请检查备份文件夹后重试。"
 
 !macro NSIS_HOOK_PREINSTALL
   StrCpy $KairosHasData "0"
@@ -10,7 +13,7 @@ Var KairosHasData
     ExecWait '"$PLUGINSDIR\kairos-backup.exe" --backup-before-update' $0
     ${If} ${Errors}
     ${OrIf} $0 <> 0
-      MessageBox MB_OK|MB_ICONSTOP "Kairos could not back up the existing data. Check the backup folder and try again." /SD IDOK
+      MessageBox MB_OK|MB_ICONSTOP "$(KairosBackupFailed)" /SD IDOK
       SetErrorLevel 2
       Abort
     ${EndIf}

@@ -463,7 +463,10 @@ pub async fn set_backup_directory(app: AppHandle, reset: bool) -> Result<BackupS
         let folder = if reset { None } else {
             #[cfg(any(windows, target_os = "macos"))]
             {
-                let Some(folder) = app.dialog().file().set_title("Choose a Kairos backup folder").blocking_pick_folder() else { return with_lock(|| status(&data)); };
+                let text = crate::language::locale(&app).strings();
+                let Some(folder) = app.dialog().file().set_title(&text.backup_folder).blocking_pick_folder() else {
+                    return with_lock(|| status(&data));
+                };
                 Some(folder.into_path().map_err(error)?)
             }
             #[cfg(not(any(windows, target_os = "macos")))]
@@ -495,7 +498,10 @@ pub async fn export_backup(app: AppHandle) -> Result<bool> {
                 .dialog()
                 .file()
                 .set_file_name(&name)
-                .add_filter("Kairos backup", &["sqlite3"])
+                .add_filter(
+                    &crate::language::locale(&app).strings().backup_file,
+                    &["sqlite3"],
+                )
                 .blocking_save_file()
             else {
                 return Ok(false);
@@ -554,11 +560,12 @@ pub async fn preview_restore(
             #[cfg(any(windows, target_os = "macos"))]
             {
                 use tauri_plugin_dialog::DialogExt;
+                let text = crate::language::locale(&app).strings();
                 let Some(file) = app
                     .dialog()
                     .file()
-                    .set_title("Open a Kairos backup")
-                    .add_filter("Kairos backup", &["sqlite3", "db", "sqlite"])
+                    .set_title(&text.backup_open)
+                    .add_filter(&text.backup_file, &["sqlite3", "db", "sqlite"])
                     .blocking_pick_file()
                 else {
                     return Ok(None);

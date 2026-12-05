@@ -1,16 +1,22 @@
+import type { Key } from './i18n/core.js';
+import { useI18n } from './i18n/context.js';
 import { useState } from 'react';
 import { Modal } from './TaskModal';
 import { localDay } from './taskModel';
 import type { Task, TaskAction } from './taskModel';
 
 export type HistoryKind = 'completed' | 'trash' | 'skipped';
-const headings = { completed: 'Completed', trash: 'Trash', skipped: 'Skipped' };
+const headings = { completed: 'completed', trash: 'trash', skipped: 'skipped' } as const;
+const searchLabels = { completed: 'searchCompleted', trash: 'searchTrash', skipped: 'searchSkipped' } as const;
+const browseLabels = { completed: 'browseCompleted', trash: 'browseTrash', skipped: 'browseSkipped' } as const;
+const emptyLabels = { completed: 'noCompleted', trash: 'noTrashed', skipped: 'noSkipped' } as const;
 const timestamp = (task: Task, kind: HistoryKind) => kind === 'completed' ? task.completedAt : kind === 'trash' ? task.trashedAt : task.skippedAt;
-const timeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+const timeOptions = { dateStyle: 'medium', timeStyle: 'short' } as const;
 
-interface Confirmation { title: string; description: string; label: string; action: TaskAction }
+interface Confirmation { title: Key; description: Key; label: Key; action: TaskAction }
 
 export function TaskHistory({ kind, items, run, openTask }: { kind: HistoryKind; items: Task[]; run: (action: TaskAction) => Promise<boolean>; openTask: (id: string) => void }) {
+  const { t, date } = useI18n();
   const [query, setQuery] = useState('');
   const [day, setDay] = useState('');
   const [selected, setSelected] = useState<string[]>([]);
@@ -36,48 +42,48 @@ export function TaskHistory({ kind, items, run, openTask }: { kind: HistoryKind;
 
   function purge(ids: string[] | null) {
     setConfirmation({
-      title: 'Permanently delete tasks?',
-      description: ids ? 'The selected tasks will be permanently removed.' : 'All tasks in Trash will be permanently removed.',
-      label: ids ? 'Delete permanently' : 'Empty Trash', action: { kind: 'purgeTrash', ids },
+      title: 'confirmDelete',
+      description: ids ? 'selectedTasksDeleted' : 'allTrashDeleted',
+      label: ids ? 'deletePermanently' : 'emptyTrash', action: { kind: 'purgeTrash', ids },
     });
   }
 
   return <section className="task-section task-archive">
-    <h3>{headings[kind]}</h3>
+    <h3>{t(headings[kind])}</h3>
     <div className="archive-controls">
-      <input type="search" aria-label={`Search ${headings[kind]}`} placeholder="Search titles or notes" value={query} onChange={(event) => setQuery(event.target.value)} />
-      <input type="date" aria-label={`Browse ${headings[kind]} by date`} value={day} onChange={(event) => setDay(event.target.value)} />
+      <input type="search" aria-label={t(searchLabels[kind])} placeholder={t('searchTitlesNotes')} value={query} onChange={(event) => setQuery(event.target.value)} />
+      <input type="date" aria-label={t(browseLabels[kind])} value={day} onChange={(event) => setDay(event.target.value)} />
     </div>
     {visible.length ? <ul>{visible.map((task) => <li className="archive-row" key={task.id}>
       <div className="archive-selection">
-        {kind !== 'skipped' && <input type="checkbox" aria-label={`Select ${task.title}`} checked={selected.includes(task.id)} onChange={(event) => toggle(task.id, event.target.checked)} />}
+        {kind !== 'skipped' && <input type="checkbox" aria-label={t('selectTask', { title: task.title })} checked={selected.includes(task.id)} onChange={(event) => toggle(task.id, event.target.checked)} />}
         <button type="button" className="task-title" onClick={() => openTask(task.id)}>{task.title}</button>
       </div>
-      <time>{timeFormat.format(new Date(timestamp(task, kind) ?? 0))}</time>
+      <time>{date(new Date(timestamp(task, kind) ?? 0), timeOptions)}</time>
       {kind === 'completed' && <div className="task-actions">
-        <button type="button" disabled={busy} aria-label={`Restore ${task.title}`} onClick={() => void submit({ kind: 'setCompleted', id: task.id, completed: false })}>Restore</button>
-        <button type="button" disabled={busy} aria-label={`Move ${task.title} to Trash`} onClick={() => void submit({ kind: 'trashCompleted', ids: [task.id] })}>Move to Trash</button>
+        <button type="button" disabled={busy} aria-label={t('restoreTask', { title: task.title })} onClick={() => void submit({ kind: 'setCompleted', id: task.id, completed: false })}>{t('restore')}</button>
+        <button type="button" disabled={busy} aria-label={t('trashTask', { title: task.title })} onClick={() => void submit({ kind: 'trashCompleted', ids: [task.id] })}>{t('trashAction')}</button>
       </div>}
       {kind === 'trash' && <div className="task-actions">
-        <button type="button" disabled={busy} aria-label={`Restore ${task.title}`} onClick={() => void submit({ kind: 'restoreTrash', ids: [task.id] })}>Restore</button>
-        <button type="button" className="task-danger" disabled={busy} aria-label={`Permanently delete ${task.title}`} onClick={() => purge([task.id])}>Delete permanently</button>
+        <button type="button" disabled={busy} aria-label={t('restoreTask', { title: task.title })} onClick={() => void submit({ kind: 'restoreTrash', ids: [task.id] })}>{t('restore')}</button>
+        <button type="button" className="task-danger" disabled={busy} aria-label={t('deleteTask', { title: task.title })} onClick={() => purge([task.id])}>{t('deletePermanently')}</button>
       </div>}
-    </li>)}</ul> : <p className="task-hint">{items.length ? 'No matching tasks.' : `No ${kind === 'trash' ? 'trashed' : kind} tasks.`}</p>}
+    </li>)}</ul> : <p className="task-hint">{t(items.length ? 'noMatchingTasks' : emptyLabels[kind])}</p>}
     {items.length > 0 && kind !== 'skipped' && <div className="task-actions archive-actions">
       {kind === 'completed' && <>
-        {selectedVisible.length > 0 && <button type="button" disabled={busy} onClick={() => void submit({ kind: 'trashCompleted', ids: selectedVisible })}>Move selected to Trash</button>}
-        <button type="button" disabled={busy} onClick={() => setConfirmation({ title: 'Clear completed history?', description: 'All completed tasks will move to Trash.', label: 'Move all to Trash', action: { kind: 'trashCompleted', ids: null } })}>Clear history…</button>
+        {selectedVisible.length > 0 && <button type="button" disabled={busy} onClick={() => void submit({ kind: 'trashCompleted', ids: selectedVisible })}>{t('moveSelectedToTrash')}</button>}
+        <button type="button" disabled={busy} onClick={() => setConfirmation({ title: 'confirmClearHistory', description: 'completedTasksToTrash', label: 'moveAllToTrash', action: { kind: 'trashCompleted', ids: null } })}>{t('clearHistory')}</button>
       </>}
       {kind === 'trash' && <>
-        {selectedVisible.length > 0 && <><button type="button" disabled={busy} onClick={() => void submit({ kind: 'restoreTrash', ids: selectedVisible })}>Restore selected</button>
-          <button type="button" disabled={busy} className="task-danger" onClick={() => purge(selectedVisible)}>Delete selected…</button></>}
-        <button type="button" disabled={busy} className="task-danger" onClick={() => purge(null)}>Empty Trash…</button>
+        {selectedVisible.length > 0 && <><button type="button" disabled={busy} onClick={() => void submit({ kind: 'restoreTrash', ids: selectedVisible })}>{t('restoreSelected')}</button>
+          <button type="button" disabled={busy} className="task-danger" onClick={() => purge(selectedVisible)}>{t('deleteSelected')}</button></>}
+        <button type="button" disabled={busy} className="task-danger" onClick={() => purge(null)}>{t('emptyTrashEllipsis')}</button>
       </>}
     </div>}
-    {confirmation && <Modal title={confirmation.title} onClose={() => setConfirmation(undefined)}>
-      <p className="task-hint">{confirmation.description}</p>
-      <div className="task-actions"><button type="button" onClick={() => setConfirmation(undefined)}>Cancel</button>
-        <button type="button" className="task-danger" disabled={busy} onClick={() => void submit(confirmation.action)}>{confirmation.label}</button></div>
+    {confirmation && <Modal title={t(confirmation.title)} onClose={() => setConfirmation(undefined)}>
+      <p className="task-hint">{t(confirmation.description)}</p>
+      <div className="task-actions"><button type="button" onClick={() => setConfirmation(undefined)}>{t('cancel')}</button>
+        <button type="button" className="task-danger" disabled={busy} onClick={() => void submit(confirmation.action)}>{t(confirmation.label)}</button></div>
     </Modal>}
   </section>;
 }

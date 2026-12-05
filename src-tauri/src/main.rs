@@ -9,6 +9,8 @@ mod storage;
 mod tasks;
 #[cfg(any(windows, target_os = "macos"))]
 mod updates;
+#[cfg(windows)]
+mod windows_upgrade;
 
 use serde::Serialize;
 use tauri::Manager;
@@ -46,23 +48,12 @@ fn main() {
         println!("{}", rusqlite::version());
         return;
     }
-    let context = tauri::generate_context!();
     #[cfg(windows)]
     if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--backup-before-update"))
     {
-        let result = std::env::var_os("APPDATA")
-            .ok_or_else(|| "Windows application data is unavailable.".to_owned())
-            .and_then(|directory| {
-                backup::before_update(
-                    &std::path::PathBuf::from(directory).join(&context.config().identifier),
-                )
-            });
-        if let Err(error) = result {
-            eprintln!("Kairos upgrade backup: {error}");
-            std::process::exit(1);
-        }
-        return;
+        std::process::exit(windows_upgrade::run(std::env::args_os().skip(2)));
     }
+    let context = tauri::generate_context!();
     let builder = tauri::Builder::default();
     #[cfg(any(windows, target_os = "macos"))]
     let builder = builder

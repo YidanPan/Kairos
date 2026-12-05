@@ -39,3 +39,9 @@ App 采用 Ad-hoc 签名，没有 Developer ID 签名，也未经 Apple 公证�
 Users of a 1.0.0 preview or another build without App Updates need to install the first updater-enabled stable version manually. Keep the existing data, and export a backup from Settings before upgrading if needed. After that, **Settings → App Updates → Check for Updates** verifies the package and version using the app’s embedded Tauri Ed25519 public key. Platform policies can still affect installation or launch.
 
 使用 1.0.0 预览版或其他不带应用内更新功能的版本，须手动覆盖安装首个支持更新的稳定版。请保留现有数据，如需备份可先在设置中导出。之后通过 **Settings → App Updates → Check for Updates** 检查更新。应用会使用内置的 Tauri Ed25519 公钥校验更新包及其版本，系统策略仍可能影响安装或启动。
+
+### Windows upgrade backup / Windows 升级备份
+
+Windows checks the existing database and verifies a backup before replacing the app. If the backup fails, the installer stops and shows the diagnostic file under `%LOCALAPPDATA%\app.kairos.desktop\installer-logs`. Open the file to see the failed stage and error. A destination error can be resolved from **Settings → Data and backups** by selecting a writable local folder and trying **Back up now** before restarting the installer. Keep the existing database and backups.
+
+Windows 安装器会先检查现有数据库并验证备份，再替换应用。备份失败时，安装器会停止，并显示位于 `%LOCALAPPDATA%\app.kairos.desktop\installer-logs` 的日志文件。日志记录失败步骤和具体错误。如果是目标目录不可写，请在旧版 Kairos 的「设置 → 数据与备份」选择可写的本地文件夹，点击「立即备份」确认成功后再重试。请保留现有数据库和备份。

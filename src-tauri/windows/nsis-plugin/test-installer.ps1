@@ -174,10 +174,11 @@ with sqlite3.connect(os.environ['KAIROS_TEST_DATABASE']) as db:
     & cargo test --manifest-path (Join-Path $repo 'src-tauri/Cargo.toml') --locked updates::native_tests::applies_windows_updater_to_hosted_fixture -- --exact --ignored
     if ($LASTEXITCODE -ne 0) { throw 'Tauri could not hand off the signed update to NSIS' }
     if (-not $old.WaitForExit(30000)) { throw 'The installer did not close the running previous app' }
+    # The updater starts NSIS asynchronously. Opening kairos.exe for hashing while
+    # NSIS is still writing the executable can block the write on Windows.
     $deadline = (Get-Date).AddSeconds(90)
-    while (-not ((Test-Path -LiteralPath $exe -PathType Leaf) -and
-            (Get-FileHash -LiteralPath $exe -ErrorAction SilentlyContinue).Hash -eq $expected -and
-            (Test-Path -LiteralPath (Join-Path $installedNotices 'sbom.cdx.json') -PathType Leaf))) {
+    $installedSbom = Join-Path $installedNotices 'sbom.cdx.json'
+    while (-not (Test-Path -LiteralPath $installedSbom -PathType Leaf)) {
         if ((Get-Date) -ge $deadline) {
             $actualHash = if (Test-Path -LiteralPath $exe -PathType Leaf) { (Get-FileHash -LiteralPath $exe).Hash } else { 'missing' }
             $noticeCount = @(Get-ChildItem -LiteralPath $installedNotices -File -ErrorAction SilentlyContinue).Count
@@ -208,6 +209,13 @@ with sqlite3.connect(os.environ['KAIROS_TEST_DATABASE']) as db:
         }
         Start-Sleep -Milliseconds 250
     }
+    $installer = @(Get-CimInstance Win32_Process -Filter "Name LIKE '%-installer.exe'" -OperationTimeoutSec 5 |
+        Where-Object { $_.CommandLine -like "*$install*" } |
+        ForEach-Object { Get-Process -Id $_.ProcessId -ErrorAction SilentlyContinue })
+    foreach ($process in $installer) {
+        if (-not $process.WaitForExit(15000)) { throw 'The updater installer did not exit after copying the application' }
+    }
+    if ((Get-FileHash -LiteralPath $exe).Hash -ne $expected) { throw 'The updater installed an unexpected executable' }
     Assert-InstalledNotices
     $snapshots = @(Get-ChildItem -LiteralPath (Join-Path $appData 'backups') -Filter 'Kairos-*.sqlite3' -File |
         Where-Object Name -NotIn $before)

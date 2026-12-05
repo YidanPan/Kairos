@@ -107,8 +107,8 @@ function TaskRow({ task, category, subtasks, now, manual, onOpen, onToggle, onDr
   </li>;
 }
 
-export function TaskWorkspace({ active, greeting, startupPage = 'tasks', onOpenSettings, onShowTasks }: {
-  active: boolean; greeting: string; startupPage?: StartupPage; onOpenSettings: () => void; onShowTasks: () => void;
+export function TaskWorkspace({ active, greeting, isDefaultGreeting, startupPage = 'tasks', onOpenSettings, onShowTasks }: {
+  active: boolean; greeting: string; isDefaultGreeting: boolean; startupPage?: StartupPage; onOpenSettings: () => void; onShowTasks: () => void;
 }) {
   const { t, date } = useI18n();
   const [board, setBoard] = useState<Board>();
@@ -270,7 +270,11 @@ export function TaskWorkspace({ active, greeting, startupPage = 'tasks', onOpenS
 
   return <div className="task-workspace">
     <div className="task-toolbar">
-      <div className="workspace-summary"><div><time dateTime={today}>{date(now, dateOptions)}</time><h2>{greeting}</h2></div>
+      <div className="workspace-summary">
+        <div>
+          <time dateTime={today}>{date(now, dateOptions)}</time>
+          <h2 className={isDefaultGreeting ? 'default-greeting' : undefined}>{greeting}</h2>
+        </div>
         <button type="button" className="quick-add-button" aria-label={t('newTask')} aria-expanded={quickAdd} onClick={() => setQuickAdd((open) => !open)}>+</button>
       </div>
       {quickAdd && <form className="quick-add-form" onSubmit={(event) => void add(event)}>

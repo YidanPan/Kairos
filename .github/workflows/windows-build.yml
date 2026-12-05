@@ -17,7 +17,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: a5cc02e5c3708cd5f4950689ff3e8e5ac968fd87
+          ref: bdb362c3f9c4d4cb8d93fec47b37f7212c3bf419
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -41,6 +41,24 @@ jobs:
         run: cargo test --locked --manifest-path src-tauri/Cargo.toml
       - name: Build Windows x64 installer
         run: npm run tauri build -- --ci --target x86_64-pc-windows-msvc -- --locked
+      - name: Check out the package inspection script
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          path: .verification-workflow
+          sparse-checkout: scripts/verify-greeting-package.mjs
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Verify font and OFL notice inside the Windows installer
+        run: |
+          $dir = 'src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis'
+          $installer = @(Get-ChildItem -LiteralPath $dir -Filter 'Kairos_*_x64-setup.exe' -File)
+          if ($installer.Count -ne 1) { throw 'Expected one Windows installer' }
+          $extract = Join-Path $env:RUNNER_TEMP 'greeting-nsis'
+          $sevenZip = Join-Path $env:ProgramFiles '7-Zip/7z.exe'
+          & $sevenZip x -y "-o$extract" $installer[0].FullName
+          if ($LASTEXITCODE -ne 0) { throw 'NSIS extraction failed' }
+          node .verification-workflow/scripts/verify-greeting-package.mjs x86_64-pc-windows-msvc (Join-Path $extract 'kairos.exe') (Join-Path $extract 'licenses')
       - name: Write Windows installer checksum
         run: |
           $dir = 'src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis'
@@ -54,7 +72,7 @@ jobs:
       - name: Upload Windows installer and checksum
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: kairos-pr10-windows-x64
+          name: kairos-pr10-greeting-windows-x64
           path: |
             src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/Kairos_*_x64-setup.exe
             src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/SHA256SUMS.txt

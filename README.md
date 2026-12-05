@@ -99,6 +99,8 @@ Closing the panel hides it in the Windows tray or macOS menu bar so reminders ke
 
 [Architecture and local data](docs/architecture.md)
 
+Kairos uses zero-cost distribution. Windows releases can show a SmartScreen warning for the unsigned NSIS installer. Apple Silicon releases use ad-hoc signing and can show a Gatekeeper warning because they have no Developer ID signing or Apple notarization. Verify the installer and use the per-app approval only if appropriate. [Installation and security prompts](docs/auto-updater/INSTALLATION.md)
+
 ## App updates
 
 Users of the 1.0.0 previews need to install the first updater-enabled stable release manually. After that, use **Settings → App Updates → Check for Updates**. Kairos shows the release notes and waits for your confirmation before downloading. Updates preserve the application identifier and its local data directory. [Update guide](docs/auto-updater/README.md)

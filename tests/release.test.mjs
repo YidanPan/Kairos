@@ -85,6 +85,10 @@ test('the release assembler verifies two signed files, rejects tampering and pro
       for (const name of ['latest.json', 'SHA256SUMS.txt']) {
         assert.deepEqual(readFileSync(join(scratch, 'one', name)), readFileSync(join(scratch, 'two', name)));
       }
+      const notes = readFileSync(join(scratch, 'one', 'release-notes.md'), 'utf8');
+      assert.match(notes, /no Authenticode publisher signature/u);
+      assert.match(notes, /no Developer ID signature or Apple notarization/u);
+      assert.match(notes, /blob\/v1\.0\.1\/docs\/auto-updater\/INSTALLATION\.md/u);
       sign('sign', '--private-key-path', key, '--app-version', '1.0.0', join(input, names.mac));
       assert.throws(() => assemble('wrong-version'), /does not bind version/u);
       writeFileSync(join(input, names.windows), 'Tampered');

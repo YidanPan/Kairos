@@ -77,6 +77,10 @@ jobs:
             exit 1
           fi
           npm run tauri build -- --ci --target "$EXPECTED_HOST" --config src-tauri/tauri.release.conf.json -- --locked
+      - name: Verify the ad-hoc macOS App in the DMG and updater archive
+        if: runner.os == 'macOS'
+        shell: bash
+        run: bash scripts/verify-macos-distribution.sh src-tauri/target/aarch64-apple-darwin/release/bundle "${GITHUB_REF_NAME#v}"
       - name: Collect only the expected public assets
         shell: bash
         run: node scripts/release.mjs collect "$GITHUB_REF_NAME" "$EXPECTED_HOST" release-assets

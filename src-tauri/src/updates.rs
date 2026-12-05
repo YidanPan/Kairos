@@ -120,10 +120,11 @@ pub fn newer_stable_release(current: Version, update: RemoteRelease) -> bool {
 }
 
 #[cfg(test)]
+mod native_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
-    use base64::{engine::general_purpose::STANDARD, Engine};
-    use minisign_verify::{PublicKey, Signature};
     use serde_json::json;
 
     fn manifest(version: &str) -> serde_json::Value {
@@ -170,28 +171,5 @@ mod tests {
             .unwrap()
             .remove("signature");
         assert!(serde_json::from_value::<RemoteRelease>(missing).is_err());
-    }
-
-    #[test]
-    #[ignore = "requires a newly signed native updater artifact and its public key"]
-    fn verifies_native_artifact_and_rejects_changed_bytes() {
-        let artifact = std::env::var_os("KAIROS_TEST_UPDATER_ARTIFACT").expect("artifact path");
-        let public = std::env::var_os("KAIROS_TEST_UPDATER_PUBLIC").expect("public key path");
-        let sig = format!("{}.sig", artifact.to_string_lossy());
-        let decode = |path: &std::path::Path| {
-            let encoded = std::fs::read_to_string(path).unwrap();
-            String::from_utf8(STANDARD.decode(encoded.trim()).unwrap()).unwrap()
-        };
-        let key = PublicKey::decode(&decode(std::path::Path::new(&public))).unwrap();
-        let signature = Signature::decode(&decode(std::path::Path::new(&sig))).unwrap();
-        let mut bytes = std::fs::read(artifact).unwrap();
-        key.verify(&bytes, &signature, false).unwrap();
-        let embedded = signature
-            .trusted_comment()
-            .split('\t')
-            .find_map(|field| field.strip_prefix("version:"));
-        assert_eq!(embedded, Some(env!("CARGO_PKG_VERSION")));
-        bytes[0] ^= 1;
-        assert!(key.verify(&bytes, &signature, false).is_err());
     }
 }

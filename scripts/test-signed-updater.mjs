@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import process from 'node:process';
@@ -36,17 +36,17 @@ try {
   const bundle = resolve('src-tauri/target', target, 'release/bundle');
   const artifact = windows ? join(bundle, 'nsis', names.windows) : join(bundle, 'macos', names.mac);
   if (!statSync(artifact).size || !statSync(artifact + '.sig').size) throw new Error('Missing non-empty updater package and signature');
-  if (!windows) {
-    const entries = execFileSync('tar', ['-tzf', artifact], { encoding: 'utf8' }).split('\n');
-    if (!entries.some((entry) => /^(\.\/)?Kairos\.app\/Contents\/Info\.plist$/u.test(entry))) {
-      throw new Error('The macOS updater archive is missing the application bundle');
-    }
-  }
-
-  execFileSync('cargo', [
+  const acceptanceEnv = { ...env, KAIROS_TEST_UPDATER_ARTIFACT: artifact, KAIROS_TEST_UPDATER_PUBLIC: publicFile };
+  const rustTest = (name) => execFileSync('cargo', [
     'test', '--manifest-path', 'src-tauri/Cargo.toml', '--locked',
-    'updates::tests::verifies_native_artifact_and_rejects_changed_bytes', '--', '--exact', '--ignored',
-  ], { env: { ...env, KAIROS_TEST_UPDATER_ARTIFACT: artifact, KAIROS_TEST_UPDATER_PUBLIC: publicFile }, stdio: 'inherit' });
+    'updates::native_tests::' + name, '--', '--exact', '--ignored',
+  ], { env: acceptanceEnv, stdio: 'inherit' });
+  rustTest('verifies_native_artifact_and_rejects_changed_bytes');
+  if (windows) {
+    copyFileSync(publicFile, resolve('src-tauri/target/kairos-test-updater.pub'));
+  } else {
+    rustTest('replaces_macos_app_and_preserves_disposable_database');
+  }
 } finally {
   rmSync(directory, { recursive: true, force: true });
 }

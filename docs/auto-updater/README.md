@@ -9,6 +9,8 @@ Kairos checks the public [GitHub Releases update feed](https://github.com/YidanP
 | Windows x64 | The signed NSIS setup EXE | Kairos hands off to the visible NSIS installer and closes. NSIS keeps the existing pre-install SQLite safety snapshot. Follow the installer if it reports a failure. |
 | Apple Silicon | The signed `Kairos.app.tar.gz` | Tauri installs the replacement app bundle. Choose **Restart Now** or return to your work and reopen Kairos when ready. Use the DMG for manual installation. |
 
+See the [installation guide](INSTALLATION.md) for checksum verification, SmartScreen and Gatekeeper. Windows NSIS has no Authenticode publisher signature. The Apple Silicon App uses ad-hoc signing and has no Apple notarization.
+
 The HTTPS client is configured in Rust for both requests and redirects. Tauri verifies the signed package and its version before installation. The update keeps the identifier `app.kairos.desktop`. The existing data path, backup code and database migrations remain in use. Before a manual upgrade, you can use **Settings → Data → Export Backup**.
 
 If a check or download fails, verify connectivity and try again. If the signature check fails, the update is rejected. Use the official [GitHub Releases page](https://github.com/YidanPan/Kairos/releases) for a manual upgrade and report persistent errors without attaching your database. A Windows installer failure is reported by NSIS after handoff. A macOS restart failure can be resolved by quitting and reopening the installed app.

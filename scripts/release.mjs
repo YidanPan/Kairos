@@ -41,6 +41,22 @@ export function releaseNotes(changelog, version) {
   return notes;
 }
 
+function distributionNotes(version) {
+  return [
+    '## Platform distribution / 平台分发',
+    '',
+    '- Windows x64 NSIS has no Authenticode publisher signature. Windows SmartScreen can show a reputation warning.',
+    '- The Apple Silicon App uses ad-hoc signing. It has no Developer ID signature or Apple notarization. Gatekeeper can prompt or block it.',
+    '- In-app updates retain Tauri Ed25519 signature and version checks.',
+    '',
+    '- Windows 安装包无 Authenticode 发布者签名，可能触发 SmartScreen 提示。',
+    '- macOS App 使用 Ad-hoc 签名，无 Developer ID 签名及 Apple 公证，Gatekeeper 可能提示或阻止启动。',
+    '- 应用内更新继续验证 Tauri Ed25519 签名及版本。',
+    '',
+    `[Installation and checksum verification / 安装及校验指南](https://github.com/${repository}/blob/v${version}/docs/auto-updater/INSTALLATION.md)`,
+  ].join('\n');
+}
+
 function decodeMinisign(text, kind) {
   const value = text.trim();
   const decoded = Buffer.from(value, 'base64');
@@ -133,7 +149,7 @@ function assemble(tag, artifacts, output, date) {
   const checkFiles = [...expected, 'latest.json'].sort();
   const checksums = checkFiles.map((name) => `${hash(join(output, name))}  ${name}`).join('\n') + '\n';
   writeFileSync(join(output, 'SHA256SUMS.txt'), checksums);
-  writeFileSync(join(output, 'release-notes.md'), notes + '\n');
+  writeFileSync(join(output, 'release-notes.md'), notes + '\n\n' + distributionNotes(version) + '\n');
   process.stdout.write(checksums);
 }
 

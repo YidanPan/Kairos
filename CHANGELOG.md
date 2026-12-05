@@ -7,7 +7,7 @@ This file records notable changes to Kairos. It follows [Keep a Changelog 1.1.0]
 ### Added
 
 - Manual in-app update checks for Windows x64 and Apple Silicon, with signed downloads, install confirmation, and macOS restart controls.
-- A tag-triggered workflow for verified Windows and macOS draft releases. Users upgrading from a 1.0.0 preview must manually install the first updater-enabled release.
+- A tag-triggered workflow for Windows and macOS draft releases with Ed25519 updater verification and explicit platform signing notices. Users upgrading from a 1.0.0 preview must manually install the first updater-enabled release.
 
 - Contributor documentation, a security policy, and GitHub issue and pull request templates.
 - Pull request and `main` CI for Ubuntu frontend checks and Windows x64 and Apple Silicon native tests and builds, plus weekly Dependabot rules for npm and Cargo.

@@ -11,4 +11,4 @@ From the tagged checkout with Minisign installed, run `node scripts/release.mjs 
 
 If the workflow leaves an incomplete draft, keep it private. Inspect the logs, fix the cause and remove the incomplete draft before rerunning that tag's workflow. Keep its tag and any public release intact. Versioned GitHub URLs stay tied to their exact assets after publication.
 
-The current workflow uses an ad hoc macOS app signature and leaves Windows Authenticode to a separate signing process. Review how the candidate opens under Gatekeeper and SmartScreen before public distribution.
+The workflow verifies the ad-hoc arm64 App in the DMG and update archive before uploading artifacts. It adds a bilingual distribution notice to the draft. Windows NSIS has no Authenticode publisher signature. macOS uses ad-hoc signing and has no Developer ID signature or Apple notarization. Use the [installation guide](INSTALLATION.md) to check SmartScreen and Gatekeeper on actual desktops before public distribution.

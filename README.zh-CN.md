@@ -99,6 +99,8 @@
 
 [架构与本地数据](docs/architecture.md)
 
+Kairos 采用零成本分发。Windows NSIS 安装包没有 Authenticode 签名，可能触发 SmartScreen 提示。Apple Silicon App 使用 Ad-hoc 签名，无 Developer ID 签名和 Apple 公证，可能触发 Gatekeeper 提示。请先校验安装包，再决定是否仅对 Kairos 授权。[安装校验与安全提示](docs/auto-updater/INSTALLATION.md)
+
 ## 应用更新
 
 使用 1.0.0 预览版的用户需要手动安装首个带应用内更新功能的稳定版。此后可在 **Settings → App Updates → Check for Updates** 检查更新。Kairos 会显示更新说明，并在确认后才开始下载。更新沿用原有应用标识符和本地数据目录。[更新指南](docs/auto-updater/README.md)

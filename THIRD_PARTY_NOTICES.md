@@ -8,6 +8,8 @@ The Windows NSIS wizard displays the project's MIT license. Its installer compon
 
 The Windows build compiles `nsis_tauri_utils` 0.5.3 from a pinned upstream source archive and [Kairos's plugin lockfile](src-tauri/windows/nsis-plugin/Cargo.lock). The installer ships a CycloneDX SBOM, build record, lockfile and full component notices in `licenses/nsis-plugin/`. These records cover the rebuilt DLL. The historical upstream binary has a separate entry in the audit.
 
+Current zero-cost candidates use unsigned Windows NSIS and an ad-hoc Apple Silicon App without Apple notarization. These platform statuses are independent of the updater's Ed25519 package verification. See the [installation guide](docs/auto-updater/INSTALLATION.md).
+
 ## Bundled frontend
 
 | Package | Locked version | License terms |

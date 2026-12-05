@@ -157,30 +157,13 @@ jobs:
             Write-Output "Verified packaged NSIS plugin evidence: $($_.Name)"
           }
           Write-Output "Verified rebuilt NSIS DLL SHA-256: $pluginHash"
-          & src-tauri/windows/nsis-plugin/test-installer.ps1 -InstallerPath $installers[0].FullName -ReferenceExe $installedExe
-      - name: Verify the macOS bundle and linked SQLite
+          & src-tauri/windows/nsis-plugin/test-installer.ps1 -InstallerPath $installers[0].FullName -ReferenceExe $installedExe -UpdaterPublicKey 'src-tauri/target/kairos-test-updater.pub'
+      - name: Verify the macOS App, DMG and updater archive
         if: runner.os == 'macOS'
+        shell: bash
         run: |
-          bundle=src-tauri/target/aarch64-apple-darwin/release/bundle
-          app="$bundle/macos/Kairos.app"
-          plutil -lint "$app/Contents/Info.plist"
-          test "$(plutil -extract CFBundleIdentifier raw -o - "$app/Contents/Info.plist")" = app.kairos.desktop
-          binary=$(plutil -extract CFBundleExecutable raw -o - "$app/Contents/Info.plist")
-          lipo "$app/Contents/MacOS/$binary" -verify_arch arm64
-          test "$("$app/Contents/MacOS/$binary" --sqlite-version)" = 3.54.1
-          dmgs=("$bundle"/dmg/*.dmg)
-          test "${#dmgs[@]}" -eq 1
-          hdiutil verify "${dmgs[0]}"
-          shasum -a 256 "${dmgs[0]}"
-          mount_dir=$(mktemp -d "$RUNNER_TEMP/kairos-dmg.XXXXXX")
-          hdiutil attach -readonly -nobrowse -mountpoint "$mount_dir" "${dmgs[0]}"
-          trap 'hdiutil detach "$mount_dir"' EXIT
-          for expected in LICENSE src-tauri/release-notices/*; do
-            name=$(basename "$expected")
-            cmp "$expected" "$app/Contents/Resources/licenses/$name"
-            cmp "$expected" "$mount_dir/Kairos.app/Contents/Resources/licenses/$name"
-            echo "Verified App and DMG license resource: $name"
-          done
+          version=$(node -p "require('./package.json').version")
+          bash scripts/verify-macos-distribution.sh src-tauri/target/aarch64-apple-darwin/release/bundle "$version"
       - name: Smoke-test macOS startup
         if: runner.os == 'macOS'
         run: |

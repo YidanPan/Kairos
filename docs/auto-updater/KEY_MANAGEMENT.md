@@ -1,6 +1,6 @@
 # Updater signing keys
 
-Tauri uses Minisign/Ed25519 for package signatures. Kairos embeds only the public key in `src-tauri/tauri.conf.json`. Windows Authenticode, macOS Developer ID and Apple notarization have separate credentials and verification paths.
+Tauri uses Minisign/Ed25519 for package signatures. Kairos embeds only the public key in `src-tauri/tauri.conf.json`. The zero-cost workflow needs no Windows Authenticode, macOS Developer ID or Apple notarization credentials. The updater key is the required release signing credential.
 
 ## Provision the release environment
 

@@ -12,7 +12,7 @@ const templateHash = 'd00089d3b1a2c4a30d7b6e098079100cb8f25e980f84d4515aca4597b9
 const toolchain = '1.100.0';
 const rustRevision = '0ef1bc386059596dada8fb65b50425aab2ea637a';
 const target = 'i686-pc-windows-msvc'; // A Unicode NSIS plugin is 32-bit even when the app is x64.
-const expectedDll = 'be291c287d1b7a3102c3c2e0f84477faa6e49b7b029f6e1038ff7d709847752a';
+const expectedDll = '7ecaa3c5164ab555b996884f9f67c55d9d7db51ea4315fc0f0ae84efe28e3f9f';
 const here = dirname(fileURLToPath(import.meta.url));
 const output = resolve(here, '../../target/kairos-nsis');
 const archive = join(here, 'upstream-13d9edd.tar.gz');
@@ -39,7 +39,9 @@ function compile() {
   writeFileSync(join(source, 'Cargo.lock'), text(lock));
   const cargoHome = resolve(process.env.CARGO_HOME ?? join(homedir(), '.cargo'));
   const flags = [
+    // The no_std plugin links Win32 imports and compiler-builtins without host CRT objects.
     '-C', 'linker=rust-lld', '-C', 'link-arg=/Brepro', '-C', 'link-arg=/debug:none',
+    '-C', 'link-arg=/nodefaultlib:msvcrt',
     '--remap-path-prefix', source + '=/upstream',
     '--remap-path-prefix', cargoTarget + '=/target',
     '--remap-path-prefix', cargoHome + '=/cargo',
@@ -151,7 +153,7 @@ function writeEvidence({ source, binary, metadata, built }, notices, sysroot) {
     cargoLockSha256: sha256(text(lock)), dllSha256: binaryHash, tauriVersion: '2.12.6',
     templateSha256: templateHash, rustc: toolchain, rustcCommit: rustRevision, target,
     build: 'cargo +1.100.0 build --locked --release --package nsis-tauri-utils --target i686-pc-windows-msvc',
-    linker: 'Rust toolchain rust-lld /Brepro /debug:none with remapped source, registry and target paths',
+    linker: 'Rust toolchain rust-lld /Brepro /debug:none /nodefaultlib:msvcrt with remapped source, registry and target paths',
   }, null, 2) + '\n');
   return binaryHash;
 }
@@ -178,8 +180,9 @@ const noticeNames = ['Cargo.lock', 'build.json', 'licenses.txt', 'sbom.cdx.json'
 mkdirSync(plugins, { recursive: true });
 mkdirSync(notices, { recursive: true });
 const build = compile();
-if (sha256(readFileSync(build.binary)) !== expectedDll) throw new Error('Build does not match the audited DLL SHA-256');
-if (checkRebuild && sha256(readFileSync(compile().binary)) !== sha256(readFileSync(build.binary))) {
+const builtHash = sha256(readFileSync(build.binary));
+if (builtHash !== expectedDll) throw new Error('Audited DLL SHA-256 mismatch: expected ' + expectedDll + ', built ' + builtHash);
+if (checkRebuild && sha256(readFileSync(compile().binary)) !== builtHash) {
   throw new Error('Clean NSIS plugin rebuild differs from the first build');
 }
 const hash = writeEvidence(build, notices, sysroot);

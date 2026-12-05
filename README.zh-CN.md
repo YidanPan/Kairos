@@ -103,7 +103,7 @@
 
 请安装 Git、Node.js（`^20.19.0 || ^22.13.0 || >=24`）以及带 `rustfmt` 的 Rust 工具链。CI 使用 Node.js 24.15.0 和 Rust 1.100.0。
 
-- **Windows 11 x64** 使用 Rust MSVC 工具链、Microsoft C++ Build Tools（含 **使用 C++ 的桌面开发** 工作负载和 Windows SDK）以及 Microsoft Edge WebView2。
+- **Windows 11 x64** 使用 Rust MSVC 工具链、Microsoft C++ Build Tools（含 **使用 C++ 的桌面开发** 工作负载和 Windows SDK）以及 Microsoft Edge WebView2。打包前请安装 [NSIS 插件构建所需的固定版本工具](src-tauri/windows/nsis-plugin/README.md)。
 - **Apple Silicon macOS** 使用 arm64 Rust 工具链和 Xcode 命令行工具。参见 [macOS 构建与桌面验收清单](docs/macos-preview.md)。
 - 平台配置细节见 [Tauri 前置依赖](https://v2.tauri.app/start/prerequisites/)。
 

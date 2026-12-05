@@ -26,13 +26,17 @@ Its SHA-256 is `04744f49eae99ab78e0d5c0b603ab218f515ea8cfe5a456d7629ad883a3b6e7d
   The copy of the NSIS LZMA module in the installer is distributed under CPL
   1.0. See the [Tauri binary toolchain record](https://github.com/tauri-apps/binary-releases/releases/tag/nsis-3.13)
   and the [Kairos installer hooks](https://github.com/YidanPan/Kairos/blob/3c99433b08a46ff96bb30ce3034a3a82443754d6/src-tauri/windows/setup.nsh).
-- **Tauri NSIS utilities 0.5.3** provide `nsis_tauri_utils.dll`. Its upstream
+- **Tauri NSIS utilities 0.5.3** provide `nsis_tauri_utils.dll` rebuilt by Kairos. Its upstream
   [source revision](https://github.com/tauri-apps/nsis-tauri-utils/tree/13d9edd27b69310e108d6fbd49f90992f8a05390)
-  provides MIT and Apache-2.0 license texts. The prebuilt DLL is selected by
-  [Tauri CLI 2.12.6](https://github.com/tauri-apps/tauri/blob/tauri-cli-v2.12.6/crates/tauri-bundler/src/bundle/windows/nsis/mod.rs).
-  Its exact binary SHA-256 is `5ba143b5db4a87d32d6e7802e033330aae56cbceabe0d1e3ba41948385ad4709`.
-  The release exposes the DLL and source tag. Exact historical registry dependency
-  versions for this prebuilt DLL remain undocumented by the release.
+  provides MIT and Apache-2.0 license texts. See the versioned
+  [Kairos build recipe](https://github.com/YidanPan/Kairos/tree/integration/dual-platform-mainline/src-tauri/windows/nsis-plugin)
+  for the original source archive, the locked dependency graph, and the patch
+  applied to the Tauri CLI 2.12.6 installer template. `nsis-plugin/build.json`
+  and `nsis-plugin/sbom.cdx.json` identify the packaged DLL by SHA-256.
+  `nsis-plugin/licenses.txt` contains the applicable upstream notices, and the
+  adjacent `Cargo.lock` records the registry versions and archive checksums.
+  The historical official DLL has SHA-256 `5ba143b5db4a87d32d6e7802e033330aae56cbceabe0d1e3ba41948385ad4709`.
+  Its historical dependency resolution remains unverified.
 - **Microsoft Edge WebView2** uses the Evergreen runtime. On systems that lack
   it, the installer downloads the bootstrapper from Microsoft. The installer
   contains neither the Microsoft bootstrapper nor the full runtime. See

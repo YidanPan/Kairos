@@ -62,8 +62,8 @@ Windows 实机验收汇总为 **PASS**。`KairosQA` 第三轮 `results-20261204-
 | Windows 实包许可文件 | PASS | 本地候选已解包比对五份许可资源，并核实生成的 NSIS 脚本启用了 MIT 许可页。 [许可报告](LICENSE_AUDIT.md) |
 | macOS 实包许可文件 | CI | 同一提交的 Apple Silicon CI 核对实际 App／DMG、标识符、架构、SQLite 和五份许可资源。 [PR Checks](https://github.com/YidanPan/Kairos/pull/7/checks) |
 | MPL 与 NSIS LZMA 文本和源码位置 | PASS | 核对 [随包源码说明](../../src-tauri/release-notices/SOURCES.md)。MPL 源码归档与锁文件哈希一致。CPL 文本及对应源码位置来自 NSIS 3.13。 |
-| 预编译 Tauri NSIS 插件完整通知 | BLOCKED | 直接许可已收录，确切传递依赖和其附带通知待上游构建证据。 |
+| 当前 NSIS 插件的完整通知与回归 | CI | 历史 DLL 的依赖版本未证实。当前候选使用锁定重建的 DLL，随包提供许可和 SBOM，对应最终状态见 [CI](https://github.com/YidanPan/Kairos/pull/7/checks)。 |
 | 当前分发素材 | PASS | 本分支使用已记录来源的项目图标和实际应用截图。旧版来源信息保留在[素材溯源报告](VISUAL_ASSET_PROVENANCE.md)。 |
-| Ready for review | BLOCKED | 预编译 NSIS 插件的历史传递依赖和完整第三方通知仍缺证据。最终提交还须取得两端产物核验及 [三平台 CI](https://github.com/YidanPan/Kairos/pull/7/checks) 结果。 |
+| Review 状态 | Draft | 按维护者指示保持 Draft。插件审计放行要求锁定重建、实包校验、安装回归及最终提交的 [三平台 CI](https://github.com/YidanPan/Kairos/pull/7/checks) 全部通过。 |
 
 每次实机测试记录 OS 版本与架构、环境类型、PR HEAD、安装包 SHA-256、样本来源或 schema、实际结果和证据位置。缺少输入时保留 BLOCKED。执行后未达到预期时记录 FAIL、可复现步骤和脱敏证据。

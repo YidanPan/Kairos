@@ -1,5 +1,17 @@
 {
+  "build": {
+    "beforeBuildCommand": "npm run build && node src-tauri/windows/nsis-plugin/prepare.mjs"
+  },
   "bundle": {
-    "licenseFile": "../LICENSE"
+    "licenseFile": "../LICENSE",
+    "resources": {
+      "target/kairos-nsis/notices/licenses.txt": "licenses/nsis-plugin/licenses.txt",
+      "target/kairos-nsis/notices/sbom.cdx.json": "licenses/nsis-plugin/sbom.cdx.json",
+      "target/kairos-nsis/notices/Cargo.lock": "licenses/nsis-plugin/Cargo.lock",
+      "target/kairos-nsis/notices/build.json": "licenses/nsis-plugin/build.json"
+    },
+    "windows": {
+      "nsis": { "template": "target/kairos-nsis/installer.nsi" }
+    }
   }
 }

@@ -24,7 +24,12 @@ jobs:
           node-version: '24.15.0'
           cache: npm
       - name: Set up Rust
-        run: rustup toolchain install 1.100.0 --profile minimal --target x86_64-pc-windows-msvc
+        run: |
+          rustup toolchain install 1.100.0 --profile minimal --target x86_64-pc-windows-msvc
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          rustup target add --toolchain 1.100.0 i686-pc-windows-msvc
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          rustup component add --toolchain 1.100.0 rust-docs
       - name: Install frontend dependencies
         run: npm ci
       - name: Check frontend

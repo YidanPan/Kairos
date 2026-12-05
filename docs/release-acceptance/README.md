@@ -8,10 +8,10 @@
 | Windows 11 x64 桌面验收 | PASS | 隔离账户的 13 条自动化 PASS 与维护者确认的 3 项人工 PASS 均有记录。 [Windows 记录](WINDOWS.md#最终实机验收记录) |
 | macOS Apple Silicon 桌面验收 | PASS | 维护者确认整体通过。实际测试包、日期、系统版本、芯片型号及逐项记录待补充。 [macOS 记录](MACOS.md#最终实机验收记录) |
 | 当前分发素材 | PASS | 同一矢量源生成双平台图标，三张 README 截图来自隔离的实际 Windows 应用。 [素材溯源报告](VISUAL_ASSET_PROVENANCE.md) |
-| 发布许可 | BLOCKED | Windows 许可页与随包材料已核对。最终 Apple Silicon 产物的校验由 CI 提供，预编译 NSIS 插件的完整通知仍待构建证据。 [许可报告](LICENSE_AUDIT.md) |
+| 发布许可 | CI | Windows 使用锁定重建的 NSIS 插件并交付许可与 SBOM。两端的最终实包结果见 [PR Checks](https://github.com/YidanPan/Kairos/pull/7/checks)。 [许可报告](LICENSE_AUDIT.md) |
 
 1. 在 [验收清单](CHECKLIST.md) 补录本次实机验收已有的证据。历史预览、本地构建和 CI 结果单独标记来源。
-2. 核对重打包产物实际包含的许可文件，补齐预编译插件的许可证据，再将 [Draft PR](https://github.com/YidanPan/Kairos/pull/7) 转为 Ready for review。最终使用 GitHub 的 **Create a merge commit**，保留预览分支的祖先关系。
+2. 核对重打包产物实际包含的许可文件及重建插件的回归记录。当前 [PR](https://github.com/YidanPan/Kairos/pull/7) 按维护者指示保留 Draft。最终使用 GitHub 的 **Create a merge commit**，保留预览分支的祖先关系。
 
 ### 结果怎么记录
 

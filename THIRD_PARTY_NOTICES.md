@@ -6,6 +6,8 @@ Current mainline packages are configured to include the [third-party license tex
 
 The Windows NSIS wizard displays the project's MIT license. Its installer components are documented in the [NSIS distribution audit](docs/release-acceptance/LICENSE_AUDIT.md#nsis-313-组件与预编译插件), including the separate [NSISdl copyright notice](src-tauri/release-notices/NSISdl-LICENSE.txt) and the exact upstream download for the CPL-1.0 LZMA source.
 
+The Windows build compiles `nsis_tauri_utils` 0.5.3 from a pinned upstream source archive and [Kairos's plugin lockfile](src-tauri/windows/nsis-plugin/Cargo.lock). The installer ships a CycloneDX SBOM, build record, lockfile and full component notices in `licenses/nsis-plugin/`. These records cover the rebuilt DLL. The historical upstream binary has a separate entry in the audit.
+
 ## Bundled frontend
 
 | Package | Locked version | License terms |

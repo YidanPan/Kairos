@@ -103,7 +103,7 @@ Closing the panel hides it in the Windows tray or macOS menu bar so reminders ke
 
 Install Git, Node.js (`^20.19.0 || ^22.13.0 || >=24`), and Rust with `rustfmt`. CI uses Node.js 24.15.0 and Rust 1.100.0.
 
-- **Windows 11 x64** uses the Rust MSVC toolchain, Microsoft C++ Build Tools with **Desktop development with C++** and the Windows SDK, and Microsoft Edge WebView2.
+- **Windows 11 x64** uses the Rust MSVC toolchain, Microsoft C++ Build Tools with **Desktop development with C++** and the Windows SDK, and Microsoft Edge WebView2. For packaging, install the [pinned NSIS plugin build prerequisites](src-tauri/windows/nsis-plugin/README.md).
 - **Apple Silicon macOS** uses the arm64 Rust toolchain and Xcode command-line tools. See the [macOS build and desktop checklist](docs/macos-preview.md).
 - See [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for platform setup.
 

@@ -7,13 +7,16 @@ This file records notable changes to Kairos. It follows [Keep a Changelog 1.1.0]
 ### Added
 
 - Contributor documentation, a security policy, and GitHub issue and pull request templates.
-- Pull request and `main` CI for Ubuntu frontend checks and Windows x64 Rust checks, plus weekly Dependabot rules for npm and Cargo.
+- Pull request and `main` CI for Ubuntu frontend checks and Windows x64 and Apple Silicon native tests and builds, plus weekly Dependabot rules for npm and Cargo.
 
 ### Changed
 
-- Aligned both READMEs with the default branch's Windows source and the separately tagged Windows and Apple Silicon previews.
+- Integrated Windows and Apple Silicon in one source tree. Updated both READMEs while preserving the separately tagged preview downloads.
 
 ### Security
+
+- Updated bundled SQLite to 3.54.1 and cookie to 0.18.3.
+- Isolated external SQLite backups before preview. Restore uses the checked snapshot and rejects files that require WAL or journal sidecars.
 
 - Updated `cross-spawn`, a transitive dependency of ESLint, to address [GHSA-ghv9-86vm-4v8m](https://github.com/advisories/GHSA-ghv9-86vm-4v8m) and [GHSA-m6qr-m48x-3xhh](https://github.com/advisories/GHSA-m6qr-m48x-3xhh).
 

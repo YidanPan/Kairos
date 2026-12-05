@@ -1,0 +1,197 @@
+param(
+    [string]$InstallerPath,
+    [string]$ReferenceExe
+)
+
+$ErrorActionPreference = 'Stop'
+$repo = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '../../..')).Path
+$target = Join-Path $repo 'src-tauri/target/kairos-nsis'
+$compiler = Join-Path $env:LOCALAPPDATA 'tauri/NSIS/makensis.exe'
+$plugins = Join-Path $target 'plugins'
+$scratch = Join-Path $target ('test-' + [Guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Path $scratch | Out-Null
+
+function Invoke-Setup([string]$file, [string]$arguments) {
+    $process = Start-Process -FilePath $file -ArgumentList $arguments -WindowStyle Hidden -PassThru
+    if (-not $process.WaitForExit(90000)) {
+        Stop-Process -InputObject $process
+        throw "Installer timed out: $file $arguments"
+    }
+    if ($process.ExitCode -ne 0) { throw "Installer exited $($process.ExitCode): $file $arguments" }
+}
+
+function Assert-Uninstalled([string]$executable) {
+    $deadline = (Get-Date).AddSeconds(20)
+    while (Test-Path -LiteralPath $executable) {
+        if ((Get-Date) -ge $deadline) { throw "Uninstaller did not remove $executable" }
+        Start-Sleep -Milliseconds 250
+    }
+}
+
+$fixtureName = 'kairos-nsis-fixture-' + [Guid]::NewGuid().ToString('N') + '.exe'
+$fixture = Join-Path $scratch $fixtureName
+# Copy only the OS loopback probe to a unique name so the plugin test cannot match an existing app.
+Copy-Item -LiteralPath (Join-Path $env:SystemRoot 'System32/ping.exe') -Destination $fixture
+$probe = Join-Path $scratch 'plugin-test.exe'
+$testScript = Join-Path $scratch 'plugin-test.nsi'
+if (($scratch + $plugins) -match '[$"\r\n]') { throw 'Unsupported NSIS fixture path' }
+$script = @'
+Unicode true
+SilentInstall silent
+RequestExecutionLevel user
+Name "Kairos NSIS plugin regression"
+OutFile "OUT_FILE"
+!addplugindir /x86-unicode "PLUGIN_DIR"
+!include LogicLib.nsh
+Section
+  nsis_tauri_utils::SemverCompare "1.2.0" "1.10.0"
+  Pop $0
+  StrCmp $0 "-1" +2
+    Goto semver_failed
+  nsis_tauri_utils::SemverCompare "1.10.0" "1.10.0-rc.1"
+  Pop $0
+  StrCmp $0 "1" +2
+    Goto semver_failed
+  nsis_tauri_utils::SemverCompare "1.0.0" "1.0.0"
+  Pop $0
+  StrCmp $0 "0" +2
+    Goto semver_failed
+  nsis_tauri_utils::StrReplace "Close {{product_name}}" "{{product_name}}" "Kairos"
+  Pop $0
+  StrCmp $0 "Close Kairos" +2
+    Goto string_failed
+  nsis_tauri_utils::FindProcess "FIXTURE_NAME"
+  Pop $0
+  StrCmp $0 "0" +2
+    Goto find_failed
+  nsis_tauri_utils::KillProcess "FIXTURE_NAME"
+  Pop $0
+  StrCmp $0 "0" +2
+    Goto close_failed
+  SetErrorLevel 0
+  Goto done
+semver_failed:
+  SetErrorLevel 21
+  Goto done
+string_failed:
+  SetErrorLevel 22
+  Goto done
+find_failed:
+  SetErrorLevel 23
+  Goto done
+close_failed:
+  SetErrorLevel 24
+done:
+SectionEnd
+'@
+$script.Replace('OUT_FILE', $probe).Replace('PLUGIN_DIR', $plugins).Replace('FIXTURE_NAME', $fixtureName) |
+    Set-Content -LiteralPath $testScript -Encoding utf8
+& $compiler /V2 $testScript
+if ($LASTEXITCODE -ne 0) { throw 'Could not build the isolated NSIS test executable' }
+$child = Start-Process -FilePath $fixture -ArgumentList '-t 127.0.0.1' -WindowStyle Hidden -PassThru
+try {
+    Invoke-Setup $probe '/S'
+    if (-not $child.WaitForExit(10000)) { throw 'Plugin reported success but the fixture is still running' }
+} finally {
+    if (-not $child.HasExited) { Stop-Process -InputObject $child }
+}
+Write-Output 'PASS: rebuilt NSIS DLL semantic-version ordering, string replacement, process detection and closure'
+
+if (-not $InstallerPath) { return }
+if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or -not $ReferenceExe) {
+    throw 'Product install/upgrade/uninstall is only allowed on a disposable GitHub-hosted runner'
+}
+
+$candidate = (Resolve-Path -LiteralPath $InstallerPath).Path
+$expected = (Get-FileHash -LiteralPath $ReferenceExe).Hash
+$appData = Join-Path $env:APPDATA 'app.kairos.desktop'
+$database = Join-Path $appData 'kairos.sqlite3'
+$defaultInstall = Join-Path $env:LOCALAPPDATA 'Kairos'
+$registry = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Kairos'
+$vendorRegistry = 'HKCU:\Software\kairos\Kairos'
+if ((Test-Path -LiteralPath $appData) -or (Test-Path -LiteralPath $defaultInstall) -or
+    (Test-Path -LiteralPath $registry) -or (Test-Path -LiteralPath $vendorRegistry) -or (Get-Process kairos -ErrorAction SilentlyContinue)) {
+    throw 'Installer regression requires a clean hosted profile'
+}
+$install = Join-Path $scratch 'product'
+$exe = Join-Path $install 'kairos.exe'
+$uninstall = Join-Path $install 'uninstall.exe'
+$installedNotices = Join-Path $install 'licenses/nsis-plugin'
+
+function Assert-InstalledNotices {
+    Get-ChildItem -LiteralPath (Join-Path $target 'notices') -File | ForEach-Object {
+        $actual = Join-Path $installedNotices $_.Name
+        if ((Get-FileHash -LiteralPath $actual).Hash -ne (Get-FileHash -LiteralPath $_.FullName).Hash) {
+            throw "Installed NSIS plugin evidence differs: $($_.Name)"
+        }
+    }
+}
+
+Invoke-Setup $candidate "/S /D=$install"
+if ((Get-FileHash -LiteralPath $exe).Hash -ne $expected) { throw 'Fresh installation did not install the validated candidate' }
+Assert-InstalledNotices
+Invoke-Setup $uninstall '/S'
+Assert-Uninstalled $exe
+Write-Output 'PASS: NSIS fresh installation and removal'
+
+$preview = Join-Path $scratch 'previous-preview.exe'
+& curl.exe --fail --location --silent --show-error --retry 3 --output $preview 'https://github.com/YidanPan/Kairos/releases/download/v1.0.0-preview.1/Kairos_1.0.0_x64-setup.exe'
+if ($LASTEXITCODE -ne 0 -or (Get-FileHash -LiteralPath $preview).Hash -ne '82A8B3B0BF2170A61F1C66DE9C6C5FDE079F354BA71475EF60F8FB84B8232AD2') {
+    throw 'Unexpected historical preview installer'
+}
+Invoke-Setup $preview "/S /D=$install"
+if ((Get-FileHash -LiteralPath $exe).Hash -ne '8A6D44FEAB9DAF54D3328866E1B9BE52A4217C981810A954506467FE78293D4C') {
+    throw 'Unexpected installed preview application'
+}
+$old = Start-Process -FilePath $exe -WindowStyle Hidden -PassThru
+try {
+    $deadline = (Get-Date).AddSeconds(25)
+    while (-not (Test-Path -LiteralPath $database)) {
+        if ($old.HasExited -or (Get-Date) -ge $deadline) { throw 'The historical app did not initialize its disposable profile' }
+        Start-Sleep -Milliseconds 250
+    }
+    $env:KAIROS_TEST_DATABASE = $database
+    @'
+import os, sqlite3, time
+with sqlite3.connect(os.environ['KAIROS_TEST_DATABASE']) as db:
+    for _ in range(50):
+        if db.execute("pragma user_version").fetchone()[0] == 8:
+            break
+        time.sleep(0.1)
+    else:
+        raise SystemExit("Historical preview did not migrate to schema 8")
+    db.execute("insert into tasks(id,title) values('nsis-ci-fixture','NSIS upgrade fixture')")
+'@ | python -
+    if ($LASTEXITCODE -ne 0 -or $old.HasExited) { throw 'The old app is not running with a seeded disposable database' }
+
+    $before = @(Get-ChildItem -LiteralPath (Join-Path $appData 'backups') -File -ErrorAction SilentlyContinue |
+        Select-Object -ExpandProperty Name)
+    Invoke-Setup $candidate "/S /UPDATE /D=$install"
+    if (-not $old.WaitForExit(10000)) { throw 'The installer did not close the running previous app' }
+    if ((Get-FileHash -LiteralPath $exe).Hash -ne $expected) { throw 'The candidate did not replace the running preview' }
+    Assert-InstalledNotices
+    $snapshots = @(Get-ChildItem -LiteralPath (Join-Path $appData 'backups') -Filter 'Kairos-*.sqlite3' -File |
+        Where-Object Name -NotIn $before)
+    if (-not $snapshots) { throw 'Upgrade did not create a safety snapshot' }
+    $env:KAIROS_TEST_SNAPSHOT = $snapshots[0].FullName
+    @'
+import os, pathlib, sqlite3
+for name in ('KAIROS_TEST_DATABASE', 'KAIROS_TEST_SNAPSHOT'):
+    path = pathlib.Path(os.environ[name])
+    with sqlite3.connect(path.as_uri() + '?mode=ro', uri=True) as db:
+        assert db.execute("pragma quick_check").fetchone() == ('ok',)
+        assert db.execute("select title from tasks where id='nsis-ci-fixture'").fetchone() == ('NSIS upgrade fixture',)
+'@ | python -
+    if ($LASTEXITCODE -ne 0) { throw 'Upgrade safety snapshot or task integrity check failed' }
+    Write-Output 'PASS: upgrade of a running preview, process closure, safety snapshot and task retention'
+} finally {
+    if (-not $old.HasExited) { Stop-Process -InputObject $old }
+}
+
+$databaseHash = (Get-FileHash -LiteralPath $database).Hash
+Invoke-Setup $uninstall '/S'
+Assert-Uninstalled $exe
+if ((Test-Path -LiteralPath $installedNotices) -or (Get-FileHash -LiteralPath $database).Hash -ne $databaseHash) {
+    throw 'Candidate uninstall did not remove the plugin notices and preserve the isolated database'
+}
+Write-Output 'PASS: candidate uninstalled with byte-identical user database'

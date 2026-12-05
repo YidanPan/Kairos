@@ -28,28 +28,170 @@ jobs:
       - run: npm run build
 
   native:
-    name: Rust (Windows x64)
-    runs-on: windows-2025
-    timeout-minutes: 35
+    name: Rust and package (${{ matrix.platform }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: Windows x64
+            runner: windows-2025
+            target: x86_64-pc-windows-msvc
+          - platform: macOS arm64
+            runner: macos-15
+            target: aarch64-apple-darwin
     env:
       RUSTUP_TOOLCHAIN: '1.100.0'
+      LIBSQLITE3_SYS_USE_PKG_CONFIG: '0'
+      EXPECTED_HOST: ${{ matrix.target }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24.15.0'
+          cache: npm
       - name: Check Windows C++ build tools
+        if: runner.os == 'Windows'
         run: |
           $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
           $msvc = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
           if (-not $msvc) { throw "The hosted image is missing the MSVC x64 toolset." }
+      - name: Check macOS SDK and architecture
+        if: runner.os == 'macOS'
+        run: |
+          test "$(uname -m)" = arm64
+          xcrun --sdk macosx --show-sdk-path
       - name: Install Rust and rustfmt
-        run: rustup toolchain install $env:RUSTUP_TOOLCHAIN --profile minimal --component rustfmt
+        shell: bash
+        run: |
+          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --component rustfmt --target "$EXPECTED_HOST"
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            rustup target add --toolchain "$RUSTUP_TOOLCHAIN" i686-pc-windows-msvc
+            rustup component add --toolchain "$RUSTUP_TOOLCHAIN" rust-docs
+          fi
+          rustc -vV | grep -Fx "host: $EXPECTED_HOST"
       - uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
         with:
           workspaces: src-tauri -> target
           save-if: ${{ github.event_name == 'push' }}
       - name: Check Rust formatting
-        working-directory: src-tauri
-        run: cargo fmt --all -- --check
+        run: cargo fmt --manifest-path src-tauri/Cargo.toml --all -- --check
+      - run: npm ci
       - name: Test Rust backend
         run: cargo test --manifest-path src-tauri/Cargo.toml --locked
+      - name: Build native package
+        shell: bash
+        env:
+          KAIROS_NSIS_VERIFY_REBUILD: '1'
+        run: npm run tauri build -- --ci --no-sign --target "$EXPECTED_HOST" -- --locked
+      - name: Verify Windows installer and linked SQLite
+        if: runner.os == 'Windows'
+        run: |
+          $release = 'src-tauri/target/x86_64-pc-windows-msvc/release'
+          $exe = Join-Path $release 'kairos.exe'
+          $sqlite = (& $exe --sqlite-version | Out-String).Trim()
+          if ($LASTEXITCODE -ne 0 -or $sqlite -ne '3.54.1') { throw "Unexpected SQLite version: $sqlite" }
+          $installers = @(Get-ChildItem -LiteralPath (Join-Path $release 'bundle/nsis') -Filter 'Kairos_*_x64-setup.exe' -File)
+          if ($installers.Count -ne 1 -or $installers[0].Length -eq 0) { throw 'Expected one non-empty x64 NSIS installer' }
+          Get-FileHash -Algorithm SHA256 -LiteralPath $installers[0].FullName
+          $extract = Join-Path $env:RUNNER_TEMP 'kairos-nsis'
+          $sevenZip = Join-Path $env:ProgramFiles '7-Zip/7z.exe'
+          & $sevenZip x -y "-o$extract" $installers[0].FullName
+          if ($LASTEXITCODE -ne 0) { throw 'Unable to extract the NSIS installer' }
+          $installedExe = Join-Path $extract 'kairos.exe'
+          $packagedSqlite = (& $installedExe --sqlite-version | Out-String).Trim()
+          if ($LASTEXITCODE -ne 0 -or $packagedSqlite -ne '3.54.1') { throw "Unexpected packaged SQLite version: $packagedSqlite" }
+          $pe = [IO.BinaryReader]::new([IO.File]::OpenRead($installedExe))
+          try {
+            $pe.BaseStream.Position = 0x3c
+            $pe.BaseStream.Position = $pe.ReadUInt32()
+            if ($pe.ReadUInt32() -ne 0x4550 -or $pe.ReadUInt16() -ne 0x8664) { throw 'Packaged executable is not x64' }
+          } finally { $pe.Dispose() }
+          $nsis = Join-Path $release 'nsis/x64'
+          $script = Get-Content -Raw -LiteralPath (Join-Path $nsis 'installer.nsi')
+          if ($script -notmatch '(?m)^!define BUNDLEID "app\.kairos\.desktop"\s*$' -or
+              $script -notmatch '(?m)^!define LICENSE "[^"\r\n]+license_file"\s*$' -or
+              $script -notmatch 'MUI_PAGE_LICENSE') { throw 'Expected application identifier and NSIS license page' }
+          if ((Get-Content -Raw -LiteralPath (Join-Path $nsis 'license_file')) -cne
+              (Get-Content -Raw -LiteralPath 'LICENSE')) { throw 'NSIS license page text does not match the project license' }
+          $expected = @(Get-Item -LiteralPath 'LICENSE') + @(Get-ChildItem -LiteralPath 'src-tauri/release-notices' -File)
+          $expected | ForEach-Object {
+            $resource = Join-Path (Join-Path $extract 'licenses') $_.Name
+            if (-not (Test-Path -LiteralPath $resource -PathType Leaf)) { throw "Missing NSIS license resource: $resource" }
+            if ((Get-FileHash -LiteralPath $resource).Hash -ne (Get-FileHash -LiteralPath $_.FullName).Hash) {
+              throw "Unexpected NSIS license resource: $resource"
+            }
+            Write-Output "Verified NSIS license resource: $($_.Name)"
+          }
+          Write-Output "Verified NSIS MIT license page, app.kairos.desktop, x64 and SQLite $packagedSqlite"
+          $prepared = 'src-tauri/target/kairos-nsis'
+          $plugin = Join-Path $extract '$PLUGINSDIR/nsis_tauri_utils.dll'
+          $pluginHash = (Get-FileHash -LiteralPath $plugin).Hash.ToLowerInvariant()
+          $build = Get-Content -Raw -LiteralPath (Join-Path $prepared 'notices/build.json') | ConvertFrom-Json
+          $sbom = Get-Content -Raw -LiteralPath (Join-Path $prepared 'notices/sbom.cdx.json') | ConvertFrom-Json
+          if ($pluginHash -ne $build.dllSha256 -or $pluginHash -ne $sbom.metadata.component.hashes[0].content -or
+              $pluginHash -ne (Get-FileHash -LiteralPath (Join-Path $prepared 'plugins/nsis_tauri_utils.dll')).Hash) {
+            throw 'Packaged NSIS DLL does not match the audited local build and SBOM'
+          }
+          $dllHeader = [IO.BinaryReader]::new([IO.File]::OpenRead($plugin))
+          try {
+            $dllHeader.BaseStream.Position = 0x3c
+            $dllHeader.BaseStream.Position = $dllHeader.ReadUInt32()
+            if ($dllHeader.ReadUInt32() -ne 0x4550 -or $dllHeader.ReadUInt16() -ne 0x14c) { throw 'NSIS plugin is not x86' }
+          } finally { $dllHeader.Dispose() }
+          Get-ChildItem -LiteralPath (Join-Path $prepared 'notices') -File | ForEach-Object {
+            $asset = Join-Path (Join-Path $extract 'licenses/nsis-plugin') $_.Name
+            if ((Get-FileHash -LiteralPath $asset).Hash -ne (Get-FileHash -LiteralPath $_.FullName).Hash) {
+              throw "Unexpected packaged NSIS plugin notice: $($_.Name)"
+            }
+            Write-Output "Verified packaged NSIS plugin evidence: $($_.Name)"
+          }
+          Write-Output "Verified rebuilt NSIS DLL SHA-256: $pluginHash"
+          & src-tauri/windows/nsis-plugin/test-installer.ps1 -InstallerPath $installers[0].FullName -ReferenceExe $installedExe
+      - name: Verify the macOS bundle and linked SQLite
+        if: runner.os == 'macOS'
+        run: |
+          bundle=src-tauri/target/aarch64-apple-darwin/release/bundle
+          app="$bundle/macos/Kairos.app"
+          plutil -lint "$app/Contents/Info.plist"
+          test "$(plutil -extract CFBundleIdentifier raw -o - "$app/Contents/Info.plist")" = app.kairos.desktop
+          binary=$(plutil -extract CFBundleExecutable raw -o - "$app/Contents/Info.plist")
+          lipo "$app/Contents/MacOS/$binary" -verify_arch arm64
+          test "$("$app/Contents/MacOS/$binary" --sqlite-version)" = 3.54.1
+          dmgs=("$bundle"/dmg/*.dmg)
+          test "${#dmgs[@]}" -eq 1
+          hdiutil verify "${dmgs[0]}"
+          shasum -a 256 "${dmgs[0]}"
+          mount_dir=$(mktemp -d "$RUNNER_TEMP/kairos-dmg.XXXXXX")
+          hdiutil attach -readonly -nobrowse -mountpoint "$mount_dir" "${dmgs[0]}"
+          trap 'hdiutil detach "$mount_dir"' EXIT
+          for expected in LICENSE src-tauri/release-notices/*; do
+            name=$(basename "$expected")
+            cmp "$expected" "$app/Contents/Resources/licenses/$name"
+            cmp "$expected" "$mount_dir/Kairos.app/Contents/Resources/licenses/$name"
+            echo "Verified App and DMG license resource: $name"
+          done
+      - name: Smoke-test macOS startup
+        if: runner.os == 'macOS'
+        run: |
+          app=src-tauri/target/aarch64-apple-darwin/release/bundle/macos/Kairos.app
+          binary=$(plutil -extract CFBundleExecutable raw -o - "$app/Contents/Info.plist")
+          database="$HOME/Library/Application Support/app.kairos.desktop/kairos.sqlite3"
+          test ! -e "$database"
+          "$app/Contents/MacOS/$binary" > "$RUNNER_TEMP/kairos-startup.log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true; cat "$RUNNER_TEMP/kairos-startup.log"' EXIT
+          for attempt in {1..15}; do
+            sleep 1
+            kill -0 "$pid"
+            if test -f "$database"; then
+              sleep 2
+              kill -0 "$pid"
+              exit 0
+            fi
+          done
+          echo "Kairos did not initialize its database."
+          exit 1

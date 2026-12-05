@@ -20,7 +20,7 @@ Kairos is a local-first desktop task manager built with React, TypeScript, Vite,
    git switch -c fix/short-description upstream/main
    ```
 
-   The default branch contains the Windows desktop source through Phase 4. For a preview-only bug, reproduce it from the [matching release tag](https://github.com/YidanPan/Kairos/releases) and agree on the PR base with the maintainer.
+   The default branch contains shared source for Windows x64 and Apple Silicon. For a preview-only bug, reproduce it from the [matching release tag](https://github.com/YidanPan/Kairos/releases) and report that tag in the issue.
 
 2. Install Git, Node.js, and Rust using the [platform requirements in the README](README.md#development). CI uses Node.js 24.15.0 and Rust 1.100.0. Install the Rust formatter with `rustup component add rustfmt`.
 3. Run the following from the repository root.
@@ -30,7 +30,7 @@ Kairos is a local-first desktop task manager built with React, TypeScript, Vite,
    npm run tauri dev
    ```
 
-   `npm run dev` starts the Vite frontend alone. Use `npm run tauri dev` for desktop commands, database behavior, and operating-system integration. Development builds use the same app identifier as the preview. Use a disposable Windows account or profile when testing data changes or switching between source and the previews. Current source uses schema 4 and refuses to open a newer preview database.
+   `npm run dev` starts the Vite frontend alone. Use `npm run tauri dev` for desktop commands, database behavior, and operating-system integration. Development builds use the same app identifier as the preview. Use a disposable OS account or profile and copies of sample data when testing upgrades or restores. The current schema is 8.
 
 ## Run the checks
 
@@ -51,19 +51,19 @@ cargo fmt --all -- --check
 cd ..
 ```
 
-`npm test` covers task and window logic. The Rust suite covers persistence, migrations, task changes, subtasks, recurrence, and history. For changes involving a native interaction, test that interaction with sample data on the affected OS. Record the OS and architecture and which checks you ran. The [Windows verification log](docs/progress.md) gives examples. An Apple Silicon build and desktop checks belong to the preview source.
+`npm test` covers task and window logic. The Rust suite covers persistence, migrations, tasks, reminders, and backup and restore. For changes involving a native interaction, test that interaction with sample data on the affected OS. Record the OS and architecture and which checks you ran. See the [Windows verification log](docs/progress.md) and [macOS desktop checklist](docs/macos-preview.md#desktop-acceptance).
 
 ## Prepare a pull request
 
 - Follow the existing TypeScript, ESLint, and Rust formatting conventions. Keep React and Tauri command changes consistent across their shared types and keep SQLite access in Rust. Add new migrations after the existing ones and test upgrades from prior schemas when changing storage.
 - Use a short descriptive branch name such as `fix/reminder-snooze` or `docs/windows-setup`. Write specific commit subjects such as `fix: preserve reminder state after snooze`. Keep each PR focused on a single change.
 - Add or update tests when behavior changes. Update both READMEs when shared user or setup instructions change. Describe user-visible changes under **Unreleased** in the changelog.
-- Push the branch to your fork and open a PR against `main`, or the preview branch agreed in the issue. Use the PR template and link the issue, describe the change and test results, and include screenshots for visible changes where useful. Mark checks you did not run.
+- Push the branch to your fork and open a PR against `main`. Use the PR template and link the issue, describe the change and test results, and include screenshots for visible changes where useful. Mark checks you did not run.
 - Maintainers review scope, correctness, data compatibility, and the verification evidence. Resolve review feedback and rerun affected checks after updates. A maintainer merges after review and passing required CI checks. Native desktop testing is also expected for changes that depend on the OS.
 
 ## Prepare a preview or stable release
 
 1. Pick the commit and verify the intended version in `package.json`, `package-lock.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`, and the Tauri configuration. Move the relevant Unreleased entries into a dated changelog section and record the release tag.
-2. Work from the release commit. Use the platform build and packaging instructions at that revision. The current default branch builds an unbundled Windows executable. For a tagged preview or future release, verify each intended installer and the affected desktop flows, including upgrade and data retention. Record actual results and open checks.
+2. Work from the release commit. Use the platform build and packaging instructions at that revision. Verify the Windows NSIS installer and macOS app and DMG as applicable, including upgrade and data retention. Record actual results and open checks.
 3. Review [third-party notices](THIRD_PARTY_NOTICES.md) against the shipped builds. Distribute the relevant license texts, copyright notices, and any required source location or installer notices with each binary distribution.
 4. Publish the tag and GitHub Release after maintainer review. Name the supported architecture and minimum OS, list verification limits, document signing and notarization status, and include SHA-256 hashes for downloads. Mark preview builds as prereleases. For a signed macOS distribution outside the App Store, follow the [Tauri signing and notarization guide](https://v2.tauri.app/distribute/sign/macos/).

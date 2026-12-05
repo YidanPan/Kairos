@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <title>Kairos</title>
+  <rect x="44" y="44" width="936" height="936" rx="232" fill="#18252d"/>
+  <path d="M366 712V312m0 250 247-230M471 464l164 248" fill="none" stroke="#e5f4ed" stroke-linecap="round" stroke-linejoin="round" stroke-width="88"/>
+  <circle cx="737" cy="340" r="43" fill="#e8b67e"/>
+</svg>

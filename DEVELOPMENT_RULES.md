@@ -148,7 +148,7 @@ GROUP 2 — PHASE 3 & 4
 
 ## 6. Final Completion
 
-After Phase 8:
+The original Windows delivery gate after Phase 8 required the following.
 
 - Perform a complete project-wide code review.
 - Run all available automated tests.
@@ -159,7 +159,7 @@ After Phase 8:
 - Prepare the final installation package.
 - Produce a final development and testing report.
 
-The final deliverable must be a working Windows desktop application, not merely a successful compilation.
+For cross-platform work, record Windows and macOS results independently. Include the tested commit, OS, architecture, and native behavior exercised. A build or startup check alone cannot verify interactive desktop behavior.
 
 **Development principle: Implement → Test → Review → Fix → Pass → Continue.**
 

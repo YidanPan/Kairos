@@ -1,12 +1,17 @@
 use rusqlite::{Connection, TransactionBehavior};
 use std::{error::Error, fmt, fs, path::Path, time::Duration};
 
-const FILE_NAME: &str = "kairos.sqlite3";
+pub const FILE_NAME: &str = "kairos.sqlite3";
+pub const NOTIFICATION_SOUND: &str = "notification.wav";
 const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/001_initial.sql"),
     include_str!("../migrations/002_app_settings.sql"),
     include_str!("../migrations/003_tasks.sql"),
     include_str!("../migrations/004_advanced_tasks.sql"),
+    include_str!("../migrations/005_reminders.sql"),
+    include_str!("../migrations/006_statistics.sql"),
+    include_str!("../migrations/007_data.sql"),
+    include_str!("../migrations/008_notification_activation.sql"),
 ];
 
 #[derive(Debug)]
@@ -55,7 +60,16 @@ pub fn open(data_dir: &Path) -> Result<Connection, StorageError> {
     let mut connection = Connection::open(data_dir.join(FILE_NAME))?;
     connection.busy_timeout(Duration::from_secs(5))?;
     connection.pragma_update(None, "foreign_keys", true)?;
-    migrate(&mut connection, MIGRATIONS)?;
+    let legacy_sound = data_dir.join(NOTIFICATION_SOUND);
+    let legacy_sound = (version(&connection)? < 7)
+        .then(|| {
+            fs::metadata(&legacy_sound)
+                .ok()
+                .filter(|meta| meta.len() <= 12_000_000)
+        })
+        .flatten()
+        .and_then(|_| fs::read(legacy_sound).ok());
+    migrate(&mut connection, MIGRATIONS, legacy_sound.as_deref())?;
     Ok(connection)
 }
 
@@ -63,16 +77,57 @@ pub fn version(connection: &Connection) -> rusqlite::Result<u32> {
     connection.pragma_query_value(None, "user_version", |row| row.get(0))
 }
 
-fn migrate(connection: &mut Connection, migrations: &[&str]) -> Result<(), StorageError> {
+pub fn validate_backup_schema(connection: &Connection) -> Result<(), String> {
+    let version = version(connection).map_err(|error| error.to_string())? as usize;
+    if version == 0 || version > MIGRATIONS.len() {
+        return Err("This backup requires a supported Kairos database version.".into());
+    }
+    let mut expected = Connection::open_in_memory().map_err(|error| error.to_string())?;
+    migrate(&mut expected, &MIGRATIONS[..version], None).map_err(|error| error.to_string())?;
+    let definition = |connection: &Connection| -> rusqlite::Result<Vec<String>> {
+        let mut query = connection.prepare("SELECT sql FROM sqlite_schema WHERE name NOT GLOB 'sqlite_*' AND sql IS NOT NULL ORDER BY type,name")?;
+        let rows = query
+            .query_map([], |row| Ok(row.get::<_, String>(0)?.replace("\r\n", "\n")))?
+            .collect();
+        rows
+    };
+    if definition(connection).map_err(|error| error.to_string())?
+        != definition(&expected).map_err(|error| error.to_string())?
+    {
+        return Err("This file does not contain an intact Kairos database schema.".into());
+    }
+    Ok(())
+}
+
+pub fn migrate_backup(connection: &mut Connection) -> Result<(), StorageError> {
+    connection.pragma_update(None, "foreign_keys", true)?;
+    migrate(connection, MIGRATIONS, None)
+}
+
+fn migrate(
+    connection: &mut Connection,
+    migrations: &[&str],
+    legacy_sound: Option<&[u8]>,
+) -> Result<(), StorageError> {
     let transaction = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
     let version = version(&transaction)?;
     if version as usize > migrations.len() {
         return Err(StorageError::NewerSchema(version));
     }
 
-    for (index, migration) in migrations.iter().enumerate().skip(version as usize) {
+    for (migration, next_version) in migrations.iter().zip(1u32..).skip(version as usize) {
         transaction.execute_batch(migration)?;
-        transaction.pragma_update(None, "user_version", index + 1)?;
+        transaction.pragma_update(None, "user_version", next_version)?;
+    }
+    if version < 7 && migrations.len() >= 7 {
+        if let Some(sound) = legacy_sound
+            .filter(|bytes| bytes.len() >= 44 && &bytes[..4] == b"RIFF" && &bytes[8..12] == b"WAVE")
+        {
+            transaction.execute(
+                "INSERT INTO app_assets(name,contents) VALUES (?1,?2)",
+                rusqlite::params![NOTIFICATION_SOUND, sound],
+            )?;
+        }
     }
     transaction.commit()?;
     Ok(())
@@ -106,9 +161,100 @@ mod tests {
     }
 
     #[test]
+    fn historical_schemas_upgrade_and_reopen_with_their_existing_data() {
+        for schema in [1, 2, 3, 4, 8] {
+            let directory = tempfile::tempdir().unwrap();
+            let data = directory.path();
+            let mut old = Connection::open(data.join(FILE_NAME)).unwrap();
+            old.pragma_update(None, "foreign_keys", true).unwrap();
+            migrate(&mut old, &MIGRATIONS[..schema], None).unwrap();
+            old.execute("INSERT INTO tasks(id,title) VALUES ('task','Original')", [])
+                .unwrap();
+            if schema >= 2 {
+                old.execute("INSERT INTO app_settings VALUES ('theme','dark')", [])
+                    .unwrap();
+            }
+            if schema >= 3 {
+                old.execute_batch(
+                    "INSERT INTO categories VALUES ('cat','Work','#000000');
+                    UPDATE tasks SET category_id='cat',trashed_at='2026-11-21'
+                        WHERE id='task';
+                    INSERT INTO tasks(id,title,completed_at,scheduled_date)
+                        VALUES ('done','Finished','2026-11-20','2026-11-20');",
+                )
+                .unwrap();
+            }
+            if schema >= 4 {
+                old.execute_batch(
+                    "INSERT INTO recurrence_series(id,anchor_date,rule,title,priority,notes)
+                        VALUES ('series','2026-11-20','{}','Repeating','medium','');
+                    UPDATE tasks SET series_id='series' WHERE id='task';
+                    INSERT INTO subtasks(id,task_id,title,position) VALUES ('sub','task','Child',1);
+                    INSERT INTO task_completions(task_id,completed_at,planned_on)
+                        VALUES ('done','2026-11-20','2026-11-20');",
+                )
+                .unwrap();
+            }
+            if schema == 8 {
+                old.execute_batch(
+                    "INSERT INTO task_alert_preferences VALUES ('task',1,0,'[]');
+                    INSERT INTO reminder_receipts VALUES ('task','fixture',42);
+                    INSERT INTO app_assets VALUES ('notification.wav',X'52494646');",
+                )
+                .unwrap();
+            }
+            drop(old);
+
+            let wav = b"RIFF\x26\0\0\0WAVEfmt \x10\0\0\0\x01\0\x01\0\x40\x1f\0\0\x80\x3e\0\0\x02\0\x10\0data\x02\0\0\0\0\0";
+            let legacy_audio = data.join(NOTIFICATION_SOUND);
+            if schema < 7 {
+                fs::write(&legacy_audio, wav).unwrap();
+            }
+
+            for _ in 0..2 {
+                let current = open(data).unwrap();
+                assert_eq!(version(&current).unwrap(), 8, "schema {schema}");
+                validate_backup_schema(&current).unwrap();
+                let mut check = current.prepare("PRAGMA foreign_key_check").unwrap();
+                assert!(check.query([]).unwrap().next().unwrap().is_none());
+                let count = |sql| {
+                    current
+                        .query_row(sql, [], |row| row.get::<_, i64>(0))
+                        .unwrap()
+                };
+                assert_eq!(
+                    count("SELECT count(*) FROM tasks WHERE id='task' AND title='Original'"),
+                    1
+                );
+                assert_eq!(
+                    count("SELECT count(*) FROM app_settings WHERE key='theme' AND value='dark'"),
+                    i64::from(schema >= 2)
+                );
+                assert_eq!(count("SELECT count(*) FROM tasks JOIN categories ON category_id=categories.id WHERE tasks.id='task' AND trashed_at='2026-11-21' AND categories.name='Work'"), i64::from(schema >= 3));
+                assert_eq!(count("SELECT count(*) FROM task_completions WHERE task_id='done' AND completed_at='2026-11-20'"), i64::from(schema >= 3));
+                assert_eq!(count("SELECT count(*) FROM tasks JOIN recurrence_series ON series_id=recurrence_series.id JOIN subtasks ON task_id=tasks.id WHERE tasks.id='task' AND subtasks.title='Child' AND recurrence_series.title='Repeating'"), i64::from(schema >= 4));
+                assert_eq!(count("SELECT count(*) FROM task_alert_preferences JOIN reminder_receipts USING(task_id) WHERE task_id='task' AND due_at=42"), i64::from(schema == 8));
+                let audio: Vec<u8> = current
+                    .query_row(
+                        "SELECT contents FROM app_assets WHERE name='notification.wav'",
+                        [],
+                        |row| row.get(0),
+                    )
+                    .unwrap();
+                if schema < 7 {
+                    assert_eq!(audio, wav);
+                    assert_eq!(fs::read(&legacy_audio).unwrap(), wav);
+                } else {
+                    assert_eq!(audio, b"RIFF");
+                }
+            }
+        }
+    }
+
+    #[test]
     fn rolls_back_the_schema_and_version_together_on_failure() {
         let mut connection = Connection::open_in_memory().unwrap();
-        let result = migrate(&mut connection, &[MIGRATIONS[0], "invalid SQL"]);
+        let result = migrate(&mut connection, &[MIGRATIONS[0], "invalid SQL"], None);
         assert!(matches!(result, Err(StorageError::Database(_))));
         assert_eq!(version(&connection).unwrap(), 0);
         let table_count: i32 = connection
@@ -124,7 +270,7 @@ mod tests {
     #[test]
     fn adds_panel_settings_without_changing_existing_tasks() {
         let mut connection = Connection::open_in_memory().unwrap();
-        migrate(&mut connection, &MIGRATIONS[..1]).unwrap();
+        migrate(&mut connection, &MIGRATIONS[..1], None).unwrap();
         connection
             .execute(
                 "INSERT INTO tasks(id, title) VALUES ('existing', 'Read')",
@@ -132,7 +278,7 @@ mod tests {
             )
             .unwrap();
 
-        migrate(&mut connection, MIGRATIONS).unwrap();
+        migrate(&mut connection, MIGRATIONS, None).unwrap();
         connection
             .execute(
                 "INSERT INTO app_settings(key, value) VALUES ('panel', '{}')",
@@ -153,7 +299,7 @@ mod tests {
         let mut connection = Connection::open_in_memory().unwrap();
         connection.pragma_update(None, "user_version", 100).unwrap();
         assert!(matches!(
-            migrate(&mut connection, MIGRATIONS),
+            migrate(&mut connection, MIGRATIONS, None),
             Err(StorageError::NewerSchema(100))
         ));
         assert_eq!(version(&connection).unwrap(), 100);
@@ -165,18 +311,19 @@ mod tests {
         connection
             .pragma_update(None, "foreign_keys", true)
             .unwrap();
-        migrate(&mut connection, &MIGRATIONS[..3]).unwrap();
+        migrate(&mut connection, &MIGRATIONS[..3], None).unwrap();
         let stamp = "2026-11-21T12:00:00Z";
         connection.execute("INSERT INTO tasks(id,title,scheduled_date,completed_at) VALUES ('old','Read','2026-11-21',?1)", [stamp]).unwrap();
-        migrate(&mut connection, MIGRATIONS).unwrap();
-        let (finished, planned): (String, String) = connection
+        migrate(&mut connection, MIGRATIONS, None).unwrap();
+        let (finished, planned, key): (String, String, String) = connection
             .query_row(
-                "SELECT completed_at,planned_on FROM task_completions WHERE task_id='old'",
+                "SELECT completed_at,planned_on,task_key FROM task_completions WHERE task_id='old'",
                 [],
-                |row| Ok((row.get(0)?, row.get(1)?)),
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
             )
             .unwrap();
         assert_eq!(finished, stamp);
         assert_eq!(planned, "2026-11-21");
+        assert_eq!(key, "old");
     }
 }

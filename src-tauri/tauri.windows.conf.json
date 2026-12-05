@@ -1,0 +1,11 @@
+{
+  "build": {
+    "beforeBuildCommand": "npm run build && node src-tauri/windows/nsis-plugin/prepare.mjs"
+  },
+  "bundle": {
+    "licenseFile": "../LICENSE",
+    "windows": {
+      "nsis": { "template": "target/kairos-nsis/installer.nsi" }
+    }
+  }
+}

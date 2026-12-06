@@ -187,29 +187,89 @@ if (checkRebuild && sha256(readFileSync(compile().binary)) !== builtHash) {
 }
 const hash = writeEvidence(build, notices, sysroot);
 copyFileSync(build.binary, join(plugins, 'nsis_tauri_utils.dll'));
+
 const destination = 'licenses\\nsis-plugin';
-const install = ['  CreateDirectory "$INSTDIR\\' + destination + '"',
-  ...noticeNames.map((name) => '  File "/oname=' + destination + '\\' + name + '" "' + join(notices, name) + '"')];
+const stageFile = (destination, source) => '  !insertmacro KAIROS_STAGE_FILE "' + destination + '" "' + source + '"';
+const noticesStage = noticeNames.map((name) => stageFile(destination + '\\' + name, join(notices, name)));
 const uninstall = [...noticeNames.map((name) => '  Delete "$INSTDIR\\' + destination + '\\' + name + '"'),
   '  RMDir "$INSTDIR\\' + destination + '"'];
-// Close a running app before the pre-install snapshot. An interactive version
-// change can also remove the old binaries on the maintenance page.
-const appCheck = '  !insertmacro CheckIfAppIsRunning "$INSTDIR\\${MAINBINARYNAME}.exe" "${PRODUCTNAME}"';
 const hook = ['  !ifmacrodef NSIS_HOOK_PREINSTALL', '    !insertmacro NSIS_HOOK_PREINSTALL', '  !endif'].join('\n');
-const installSequence = hook + '\n\n' + appCheck;
-const uninstallEntry = '  reinst_uninstall:\n';
-if (template.split(installSequence).length !== 2 || template.split(uninstallEntry).length !== 2) {
-  throw new Error('Review the pre-install backup points in the pinned NSIS template');
+const preparation = '  Call KairosCheckInstallationContext\n' + hook;
+function replaceOnce(input, before, after) {
+  if (input.split(before).length !== 2) {
+    throw new Error('Review the pinned NSIS replacement point: ' + before.slice(0, 100));
+  }
+  return input.replace(before, () => after);
 }
-const beforeOldRemoval = appCheck + '\n' + hook;
-writeFileSync(join(output, 'installer.nsi'), template
-  .replace(installSequence, appCheck + '\n\n' + hook)
-  .replace(uninstallEntry, uninstallEntry + beforeOldRemoval + '\n')
-  .replace('\nSection Install\n', [
-    '', '!ifmacrodef KAIROS_DEFINE_BACKUP_FUNCTION', '  !insertmacro KAIROS_DEFINE_BACKUP_FUNCTION',
-    '!endif', '', 'Section Install', '',
-  ].join('\n'))
-  .replace(stockPath, '!addplugindir /x86-unicode "' + plugins + '"')
-  .replace('  ; Copy resources\n', '  ; Copy audited NSIS plugin evidence\n' + install.join('\n') + '\n  ; Copy resources\n')
-  .replace('  ; Delete resources\n', '  ; Delete audited NSIS plugin evidence\n' + uninstall.join('\n') + '\n  ; Delete resources\n'));
+const oldPayloadStart = '\nSection Install\n';
+const oldPayloadEnd = '  ; Create file associations\n';
+const payloadStart = template.indexOf(oldPayloadStart);
+const payloadEnd = template.indexOf(oldPayloadEnd, payloadStart);
+if (payloadStart < 0 || payloadEnd < 0) throw new Error('Pinned NSIS payload section could not be located');
+const payload = [
+  '',
+  '!insertmacro KAIROS_DEFINE_INSTALL_FUNCTIONS',
+  '!insertmacro KAIROS_DEFINE_BACKUP_FUNCTION',
+  '',
+  'Section Install',
+  preparation,
+  '  StrCpy $KairosFileLog "-"',
+  '  StrCpy $KairosFileStatus "stage-payload"',
+  '  StrCpy $KairosFileDetail "Could not create private staging for the installation payload."',
+  '  ClearErrors',
+  '  SetOutPath "$PLUGINSDIR\\kairos-payload"',
+  '  ${If} ${Errors}',
+  '    Call KairosInstallationFailed',
+  '  ${EndIf}',
+  '  SetOverwrite try',
+  stageFile('${MAINBINARYNAME}.exe', '${MAINBINARYSRCPATH}'),
+  '  SetOutPath "$PLUGINSDIR\\kairos-payload\\' + destination + '"',
+  '  ${If} ${Errors}',
+  '    Call KairosInstallationFailed',
+  '  ${EndIf}',
+  '  SetOutPath "$PLUGINSDIR\\kairos-payload"',
+  ...noticesStage,
+  '  {{#each resources_dirs}}',
+  '    ClearErrors',
+  '    CreateDirectory "$PLUGINSDIR\\kairos-payload\\{{this}}"',
+  '    ${If} ${Errors}',
+  '      StrCpy $KairosFileDetail "Create private payload directory: {{this}}"',
+  '      Call KairosInstallationFailed',
+  '    ${EndIf}',
+  '  {{/each}}',
+  '  {{#each resources}}',
+  stageFile('{{this.[1]}}', '{{no-escape @key}}'),
+  '  {{/each}}',
+  '  {{#each binaries}}',
+  stageFile('{{this}}', '{{no-escape @key}}'),
+  '  {{/each}}',
+  '  SetOverwrite on',
+  '  ClearErrors',
+  '  WriteUninstaller "$PLUGINSDIR\\kairos-payload\\uninstall.exe"',
+  '  ${If} ${Errors}',
+  '    StrCpy $KairosFileDetail "Create uninstaller in the private staging directory."',
+  '    Call KairosInstallationFailed',
+  '  ${EndIf}',
+  '  Call KairosApplyInstallationFiles',
+  '  SetOutPath "$INSTDIR"',
+  '',
+  '',
+].join('\n');
+let generated = template.slice(0, payloadStart) + payload + template.slice(payloadEnd);
+// For an upgrade between versions, keep the old NSIS installation in place
+// until the guarded payload replacement. Same-version explicit removal and
+// the existing WiX migration entry still use the maintenance page.
+generated = replaceOnce(generated, '  ; Read the install choice header through $R5', [
+  '  ${If} $WixMode = 0',
+  '  ${AndIf} $R0 = 1',
+  '    Abort',
+  '  ${EndIf}',
+  '',
+  '  ; Read the install choice header through $R5',
+].join('\n'));
+generated = replaceOnce(generated, '  reinst_uninstall:\n', '  reinst_uninstall:\n' + preparation + '\n');
+generated = replaceOnce(generated, '  ; Create uninstaller\n  WriteUninstaller "$INSTDIR\\uninstall.exe"\n\n', '');
+generated = replaceOnce(generated, stockPath, '!addplugindir /x86-unicode "' + plugins + '"');
+generated = replaceOnce(generated, '  ; Delete resources\n', '  ; Delete audited NSIS plugin evidence\n' + uninstall.join('\n') + '\n  ; Delete resources\n');
+writeFileSync(join(output, 'installer.nsi'), generated);
 process.stdout.write('Audited NSIS DLL SHA-256: ' + hash + (checkRebuild ? ' (clean rebuild matched)' : '') + '\n');

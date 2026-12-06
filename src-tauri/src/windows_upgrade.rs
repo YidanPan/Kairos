@@ -74,6 +74,13 @@ fn check_log_directory(path: &Path, operation: &'static str) -> Result<(), LogFa
     Ok(())
 }
 
+fn create_log_file(directory: &Path, prefix: &str, extension: &str) -> io::Result<(File, PathBuf)> {
+    let path = directory.join(format!("{prefix}{}{extension}", uuid::Uuid::new_v4()));
+    // Keep the native CreateFile error for the installer response.
+    let file = File::options().write(true).create_new(true).open(&path)?;
+    Ok((file, path))
+}
+
 fn open_log(root: &Path, components: &[&str]) -> Result<(File, PathBuf), LogFailure> {
     if !root.is_absolute() {
         return Err(LogFailure::new(
@@ -93,31 +100,27 @@ fn open_log(root: &Path, components: &[&str]) -> Result<(File, PathBuf), LogFail
         check_log_directory(&directory, "Check log directory")?;
     }
 
-    let mut probe = tempfile::Builder::new()
-        .prefix("probe-")
-        .tempfile_in(&directory)
+    let (mut probe, probe_path) = create_log_file(&directory, "probe-", ".tmp")
         .map_err(|reason| LogFailure::new("Create log probe", reason))?;
-    probe
+    let written = probe
         .write_all(b"Kairos log write probe")
-        .and_then(|()| probe.as_file().sync_all())
-        .map_err(|reason| LogFailure::new("Write log probe", reason))?;
-    let data =
-        fs::read(probe.path()).map_err(|reason| LogFailure::new("Read log probe", reason))?;
+        .and_then(|()| probe.sync_all())
+        .map_err(|reason| LogFailure::new("Write log probe", reason));
+    drop(probe);
+    let read = written.and_then(|()| {
+        fs::read(&probe_path).map_err(|reason| LogFailure::new("Read log probe", reason))
+    });
+    let deleted =
+        fs::remove_file(&probe_path).map_err(|reason| LogFailure::new("Delete log probe", reason));
+    let data = read?;
+    deleted?;
     if data != b"Kairos log write probe" {
         return Err(LogFailure::new(
             "Check log probe",
             io::Error::other("Probe contents differ"),
         ));
     }
-    probe
-        .close()
-        .map_err(|reason| LogFailure::new("Delete log probe", reason))?;
-
-    tempfile::Builder::new()
-        .prefix("upgrade-")
-        .suffix(".log")
-        .tempfile_in(directory)
-        .and_then(|file| file.keep().map_err(|reason| reason.error))
+    create_log_file(&directory, "upgrade-", ".log")
         .map_err(|reason| LogFailure::new("Reserve log file", reason))
 }
 

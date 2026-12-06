@@ -1,6 +1,42 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="163 54 928 928" width="1024" height="1024">
   <title>Kairos</title>
-  <rect x="44" y="44" width="936" height="936" rx="232" fill="#18252d"/>
-  <path d="M366 712V312m0 250 247-230M471 464l164 248" fill="none" stroke="#e5f4ed" stroke-linecap="round" stroke-linejoin="round" stroke-width="88"/>
-  <circle cx="737" cy="340" r="43" fill="#e8b67e"/>
+  <desc>Warm ivory serif K and a partial ring of champagne and copper time marks on charcoal.</desc>
+  <rect id="tile" x="163" y="54" width="928" height="928" rx="216" fill="#202020"/>
+  <path id="letter" fill="#faf4e9" d="
+    M400 279 H532 C540 279 540 289 532 290 C509 293 499 309 499 337
+    L501 558 L767 297 Q769 295 772 296 L784 303 Q789 306 785 309 L565 522
+    L794 735 C815 755 833 760 851 762 C859 762 859 772 851 772 H789
+    C754 772 736 763 714 742 L523 558 L501 580 V716
+    C501 745 511 757 535 761 C543 762 543 772 535 772 H401
+    C392 772 392 762 400 761 C423 757 432 744 432 716 V338
+    C432 309 423 295 400 291 C392 290 392 279 400 279 Z"/>
+  <g id="ticks" fill="none" stroke-width="11.5" stroke-linecap="round">
+    <path d="M559.6 268.5 541.1 244.9" stroke="#292725"/>
+    <path d="M582.1 252.3 566.6 226.6" stroke="#383532"/>
+    <path d="M606.4 238.9 593.9 211.6" stroke="#46413d"/>
+    <path d="M632.0 228.6 622.8 200.0" stroke="#554d46"/>
+    <path d="M658.5 221.5 652.8 192.0" stroke="#665a51"/>
+    <path d="M685.7 217.7 683.5 187.8" stroke="#817266"/>
+    <path d="M713.2 217.2 714.5 187.3" stroke="#a49281"/>
+    <path d="M740.5 220.2 745.3 190.5" stroke="#c4ae97"/>
+    <path d="M767.2 226.4 775.5 197.6" stroke="#dbc4ac"/>
+    <path d="M793.1 235.9 804.7 208.2" stroke="#e2c7ac"/>
+    <path d="M817.7 248.5 832.5 222.4" stroke="#e4c8ab"/>
+    <path d="M840.8 264.0 858.5 239.8" stroke="#e3c3a2"/>
+    <path d="M861.9 282.3 882.4 260.3" stroke="#e0bb96"/>
+    <path d="M880.8 303.0 903.7 283.6" stroke="#dfb38b"/>
+    <path d="M897.3 325.9 922.3 309.3" stroke="#dca47b"/>
+    <path d="M911.1 350.6 937.9 337.1" stroke="#d89a72"/>
+    <path d="M921.9 376.9 950.1 366.6" stroke="#d1956e"/>
+    <path d="M929.8 404.3 959.0 397.4" stroke="#cf8e66"/>
+    <path d="M934.5 432.5 964.3 429.1" stroke="#cc855f"/>
+    <path d="M936.0 461.1 966.0 461.2" stroke="#c9825c"/>
+    <path d="M934.3 489.6 964.0 493.3" stroke="#c5825c"/>
+    <path d="M929.3 517.8 958.5 524.9" stroke="#be805d"/>
+    <path d="M921.2 545.1 949.3 555.6" stroke="#aa795f"/>
+    <path d="M910.1 571.3 936.8 585.0" stroke="#946e58"/>
+    <path d="M896.2 595.9 921.0 612.7" stroke="#7d6251"/>
+    <path d="M879.5 618.6 902.2 638.2" stroke="#635245"/>
+    <path d="M860.4 639.2 880.7 661.3" stroke="#4c433b"/>
+  </g>
 </svg>

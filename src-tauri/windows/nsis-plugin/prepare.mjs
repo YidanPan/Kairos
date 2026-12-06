@@ -201,14 +201,7 @@ const uninstallEntry = '  reinst_uninstall:\n';
 if (template.split(installSequence).length !== 2 || template.split(uninstallEntry).length !== 2) {
   throw new Error('Review the pre-install backup points in the pinned NSIS template');
 }
-const beforeOldRemoval = [
-  '    !ifmacrodef NSIS_HOOK_PREINSTALL',
-  '      ${If} $R0 != 0',
-  '      ${OrIf} $WixMode = 1',
-  '        !insertmacro NSIS_HOOK_PREINSTALL',
-  '      ${EndIf}',
-  '    !endif',
-].join('\n');
+const beforeOldRemoval = appCheck + '\n' + hook;
 writeFileSync(join(output, 'installer.nsi'), template
   .replace(installSequence, appCheck + '\n\n' + hook)
   .replace(uninstallEntry, uninstallEntry + beforeOldRemoval + '\n')

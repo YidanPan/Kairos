@@ -55,7 +55,18 @@ function Query-Fixture([string]$path) {
     if ($Sqlite) {
         $rows = @(& $Sqlite -readonly $path $query)
     } else {
-        $rows = @(python -c 'import pathlib,sqlite3,sys; db=sqlite3.connect(pathlib.Path(sys.argv[1]).as_uri()+\"?mode=ro\",uri=True); [print(\"|\".join(map(str,row))) for q in sys.argv[2].split(\";\") if q.strip() for row in db.execute(q)]' $path $query)
+        $python = @"
+import pathlib
+import sqlite3
+import sys
+
+with sqlite3.connect(pathlib.Path(sys.argv[1]).as_uri() + '?mode=ro', uri=True) as db:
+    for query in sys.argv[2].split(';'):
+        if query.strip():
+            for row in db.execute(query):
+                print('|'.join(map(str, row)))
+"@
+        $rows = @($python | python - $path $query)
     }
     if ($LASTEXITCODE -ne 0 -or $rows.Count -ne 8 -or $rows[0] -ne 'ok' -or
         $rows -notcontains 'Updater fixture|updater-category') {

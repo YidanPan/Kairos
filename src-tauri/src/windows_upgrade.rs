@@ -353,3 +353,6 @@ mod tests {
         assert_eq!(fs::read(occupied).unwrap(), b"previous file");
     }
 }
+
+#[path = "windows_install.rs"]
+pub mod install;

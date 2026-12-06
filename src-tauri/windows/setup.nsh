@@ -1,5 +1,85 @@
 !include TextFunc.nsh
 
+Var KairosFileStatus
+Var KairosFileDetail
+Var KairosFileLog
+Var KairosFileMarker
+Var KairosInstallerPid
+
+LangString KairosFileFailed 1033 "Kairos could not complete file installation ($KairosFileStatus).$\r$\n$KairosFileDetail$\r$\nLog: $KairosFileLog$\r$\nIf Kairos is in the notification area, choose Exit and wait for it to close. Start Setup from File Explorer while signed in as the usual Kairos user."
+LangString KairosFileFailed 2052 "Kairos 未能完成安装文件写入（$KairosFileStatus）。$\r$\n$KairosFileDetail$\r$\n日志：$KairosFileLog$\r$\n如果 Kairos 仍在通知区域，请选择退出并等待程序关闭。请在平时使用 Kairos 的账户中，通过文件资源管理器重新打开安装程序。"
+
+!macro KAIROS_CHECK_FILE_RESULT
+  ClearErrors
+  FileOpen $0 "$PLUGINSDIR\kairos-files.result" r
+  IfErrors kairos_file_failed
+  FileReadUTF16LE $0 $KairosFileDetail
+  FileReadUTF16LE $0 $KairosFileLog
+  FileReadUTF16LE $0 $KairosFileMarker
+  FileClose $0
+  Delete "$PLUGINSDIR\kairos-files.result"
+  ${TrimNewLines} "$KairosFileDetail" $KairosFileDetail
+  ${TrimNewLines} "$KairosFileLog" $KairosFileLog
+  ${TrimNewLines} "$KairosFileMarker" $KairosFileMarker
+  DetailPrint "Kairos installation target log: $KairosFileLog"
+  StrCmp $KairosFileMarker "KAIROS_INSTALL_RESULT_V1" 0 kairos_file_failed
+  StrCmp $KairosFileStatus "0" 0 kairos_file_failed
+!macroend
+
+!macro KAIROS_RUN_FILE_HELPER MODE
+  Push $0
+  StrCpy $KairosFileDetail "Could not extract or run the installation file helper."
+  StrCpy $KairosFileLog "-"
+  StrCpy $KairosFileStatus "prepare-file-helper"
+  ClearErrors
+  InitPluginsDir
+  IfErrors kairos_file_failed
+  SetOverwrite try
+  File /oname=$PLUGINSDIR\kairos-files.exe "${MAINBINARYSRCPATH}"
+  IfErrors kairos_file_failed
+  SetOverwrite on
+  System::Call 'kernel32::GetCurrentProcessId() i.s'
+  Pop $KairosInstallerPid
+  ClearErrors
+  ExecWait '"$PLUGINSDIR\kairos-files.exe" --install-files "${MODE}" $KairosInstallerPid "$INSTDIR" "${MAINBINARYNAME}.exe" "$PLUGINSDIR\kairos-payload" "$LOCALAPPDATA" "$TEMP" "$PLUGINSDIR\kairos-files.result"' $KairosFileStatus
+  IfErrors kairos_file_failed
+  Delete "$PLUGINSDIR\kairos-files.exe"
+  !insertmacro KAIROS_CHECK_FILE_RESULT
+  Pop $0
+!macroend
+
+!macro KAIROS_STAGE_FILE PATH SOURCE
+  ClearErrors
+  File "/oname=${PATH}" "${SOURCE}"
+  IfErrors +2
+  IfFileExists "$OUTDIR\${PATH}" +3
+  StrCpy $KairosFileDetail "Extract to private staging: ${PATH}"
+  Call KairosInstallationFailed
+!macroend
+
+!macro KAIROS_DEFINE_INSTALL_FUNCTIONS
+Function KairosInstallationFailed
+  DetailPrint "$KairosFileDetail"
+  MessageBox MB_OK|MB_ICONSTOP "$(KairosFileFailed)" /SD IDOK
+  SetErrorLevel 3
+  Quit
+FunctionEnd
+
+Function KairosCheckInstallationContext
+  !insertmacro KAIROS_RUN_FILE_HELPER check
+  Return
+  kairos_file_failed:
+    Call KairosInstallationFailed
+FunctionEnd
+
+Function KairosApplyInstallationFiles
+  !insertmacro KAIROS_RUN_FILE_HELPER apply
+  Return
+  kairos_file_failed:
+    Call KairosInstallationFailed
+FunctionEnd
+!macroend
+
 Var KairosHasData
 Var KairosBackupVerified
 Var KairosBackupLog

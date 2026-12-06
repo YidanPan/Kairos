@@ -61,11 +61,13 @@ The frameless panel supports themes, transparency, global shortcuts, and launch 
 
 ## Download
 
-Both desktop platforms share this source tree. The downloads below are prereleases from their linked tags.
+Both desktop platforms share this source tree. Stable downloads are listed on GitHub Releases after publication. The original preview builds remain available at the links below. [GitHub Releases](https://github.com/YidanPan/Kairos/releases)
 
-**Windows 11 x64.** Download `Kairos_1.0.0_x64-setup.exe`, run it, then open Kairos from the Start menu. The unsigned installer may trigger SmartScreen. It downloads WebView2 if needed. Windows ARM64 remains unverified. [Windows preview release](https://github.com/YidanPan/Kairos/releases/tag/v1.0.0-preview.1)
+**Windows 11 x64.** Download `Kairos_1.0.0_x64-setup.exe`, run it, then open Kairos from the Start menu. The NSIS installer has no Authenticode publisher signature and may trigger SmartScreen. It downloads WebView2 if needed. Windows ARM64 remains unverified. [Windows preview release](https://github.com/YidanPan/Kairos/releases/tag/v1.0.0-preview.1)
 
-**Apple Silicon · macOS 12 or later.** Download `Kairos_1.0.0_aarch64.dmg`, open it, and drag Kairos into Applications. The preview uses an ad hoc signature and is awaiting Apple notarization. macOS may show a security notice on first launch. [macOS preview release](https://github.com/YidanPan/Kairos/releases/tag/v1.0.0-macos-preview.1) · [macOS preview guide](https://github.com/YidanPan/Kairos/blob/v1.0.0-macos-preview.1/docs/macos-preview.md)
+**Apple Silicon · macOS 12 or later.** Download `Kairos_1.0.0_aarch64.dmg`, open it, and drag Kairos into Applications. The App uses ad-hoc signing, with no Developer ID signature or Apple notarization. Gatekeeper may prompt on first launch. [macOS preview release](https://github.com/YidanPan/Kairos/releases/tag/v1.0.0-macos-preview.1) · [macOS preview guide](https://github.com/YidanPan/Kairos/blob/v1.0.0-macos-preview.1/docs/macos-preview.md)
+
+Verify release checksums before opening the installer. If you are upgrading from a 1.0.0 preview, install the first updater-enabled stable version manually once. [Installation and security prompts](docs/auto-updater/INSTALLATION.md)
 
 ## Getting started
 

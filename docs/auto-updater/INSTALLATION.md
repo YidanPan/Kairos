@@ -38,10 +38,10 @@ App 采用 Ad-hoc 签名，没有 Developer ID 签名，也未经 Apple 公证�
 
 Users of a 1.0.0 preview or another build without App Updates need to install the first updater-enabled stable version manually. Keep the existing data, and export a backup from Settings before upgrading if needed. After that, **Settings → App Updates → Check for Updates** verifies the package and version using the app’s embedded Tauri Ed25519 public key. Platform policies can still affect installation or launch.
 
-使用 1.0.0 预览版或其他不带应用内更新功能的版本，须手动覆盖安装首个支持更新的稳定版。请保留现有数据，如需备份可先在设置中导出。之后通过 **Settings → App Updates → Check for Updates** 检查更新。应用会使用内置的 Tauri Ed25519 公钥校验更新包及其版本，系统策略仍可能影响安装或启动。
+使用 1.0.0 预览版或其他不带应用内更新功能的版本，须手动覆盖安装首个支持更新的稳定版。请保留现有数据，如需备份可先在设置中导出。之后通过「设置 → 应用更新 → 检查更新」检查更新。应用会使用内置的 Tauri Ed25519 公钥校验更新包及其版本，系统策略仍可能影响安装或启动。
 
 ### Windows upgrade backup / Windows 升级备份
 
-Windows checks the existing database and verifies a backup before replacing the app. If the backup fails, the installer stops and shows the diagnostic file under `%LOCALAPPDATA%\app.kairos.desktop\installer-logs`. Open the file to see the failed stage and error. A destination error can be resolved from **Settings → Data and backups** by selecting a writable local folder and trying **Back up now** before restarting the installer. Keep the existing database and backups.
+Exit Kairos from its notification-area menu before running Setup from File Explorer in the account you normally use. Setup verifies a persistent database snapshot before replacing application files and checks that the installation target is writable. If Setup stops, open the diagnostic log at the path shown by the installer. Backup logs can be under `%LOCALAPPDATA%\app.kairos.desktop\installer-logs` or in the Windows temporary directory. Installation-target diagnostics have a separate `install-target-logs` directory. Keep the existing database and backups. [Backup locations and recovery](RELEASE_GUIDE.md#windows-upgrade-backups)
 
-Windows 安装器会先检查现有数据库并验证备份，再替换应用。备份失败时，安装器会停止，并显示位于 `%LOCALAPPDATA%\app.kairos.desktop\installer-logs` 的日志文件。日志记录失败步骤和具体错误。如果是目标目录不可写，请在旧版 Kairos 的「设置 → 数据与备份」选择可写的本地文件夹，点击「立即备份」确认成功后再重试。请保留现有数据库和备份。
+请从通知区域的 Kairos 菜单退出应用，再用平时使用 Kairos 的账户从文件资源管理器打开安装程序。安装器会在替换程序前验证持久化数据库快照，并检查目标位置是否可写。如果安装中止，请按安装器显示的路径打开诊断日志。备份日志可能位于 `%LOCALAPPDATA%\app.kairos.desktop\installer-logs` 或 Windows 临时目录，目标写入检查另有 `install-target-logs` 目录。请保留现有数据库和备份。[备份位置与恢复方法](RELEASE_GUIDE.md#windows-upgrade-backups)

@@ -144,6 +144,29 @@ Invoke-Setup $preview "/S /D=$install"
 if ((Get-FileHash -LiteralPath $exe).Hash -ne '8A6D44FEAB9DAF54D3328866E1B9BE52A4217C981810A954506467FE78293D4C') {
     throw 'Unexpected installed preview application'
 }
+# Fail before copying any files when the backup utility cannot read the source.
+# This is the disposable hosted profile checked above, and the old app has not started.
+$logDir = Join-Path $env:LOCALAPPDATA 'app.kairos.desktop/installer-logs'
+$previousLogs = @(Get-ChildItem -LiteralPath $logDir -File -ErrorAction SilentlyContinue | ForEach-Object Name)
+if (Test-Path -LiteralPath $database) { throw 'Expected a clean preview before creating the corrupt fixture' }
+New-Item -ItemType Directory -Path $appData -Force | Out-Null
+Set-Content -LiteralPath $database -Value 'synthetic corrupt SQLite fixture' -Encoding ascii
+$corruptHash = (Get-FileHash -LiteralPath $database).Hash
+$attempt = Start-Process -FilePath $candidate -ArgumentList "/S /UPDATE /D=$install" -WindowStyle Hidden -PassThru
+if (-not $attempt.WaitForExit(90000)) {
+    Stop-Process -InputObject $attempt
+    throw 'The failed-backup installer did not stop'
+}
+$failureLogs = @(Get-ChildItem -LiteralPath $logDir -File | Where-Object Name -NotIn $previousLogs)
+if ($attempt.ExitCode -ne 2 -or $failureLogs.Count -ne 1 -or
+    (Get-Content -LiteralPath $failureLogs[0].FullName -Raw) -notmatch 'FAIL:' -or
+    (Get-FileHash -LiteralPath $database).Hash -ne $corruptHash -or
+    (Get-FileHash -LiteralPath $exe).Hash -ne '8A6D44FEAB9DAF54D3328866E1B9BE52A4217C981810A954506467FE78293D4C') {
+    throw 'Failed backup did not preserve the old executable and source database with a diagnostic'
+}
+Move-Item -LiteralPath $database -Destination (Join-Path $scratch 'corrupt-fixture.sqlite3')
+Write-Output 'PASS: failed backup aborted NSIS before replacement and left a diagnostic'
+
 $old = Start-Process -FilePath $exe -WindowStyle Hidden -PassThru
 try {
     $deadline = (Get-Date).AddSeconds(25)

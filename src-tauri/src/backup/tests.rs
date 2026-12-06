@@ -315,3 +315,25 @@ fn imports_reject_sidecars_and_exports_normalize_a_live_wal_database() {
     assert_eq!(titles(&current), ["Local", "Committed in WAL"]);
     assert_eq!(fs::read(&snapshot_file).unwrap(), snapshot_bytes);
 }
+
+#[test]
+fn backup_copy_surfaces_sqlite_full_without_changing_source() {
+    let temp = tempfile::tempdir().unwrap();
+    let source = Connection::open(temp.path().join("source.sqlite3")).unwrap();
+    source
+        .execute_batch(
+            "CREATE TABLE fixture (payload BLOB); INSERT INTO fixture VALUES (zeroblob(262144));",
+        )
+        .unwrap();
+    let mut target = Connection::open(temp.path().join("limited.sqlite3")).unwrap();
+    let limit: u32 = target
+        .query_row("PRAGMA max_page_count = 2", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(limit, 2);
+    let message = copy_database(&source, &mut target).unwrap_err();
+    assert!(message.contains("database or disk is full"), "{message}");
+    let length: i64 = source
+        .query_row("SELECT length(payload) FROM fixture", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(length, 262144);
+}

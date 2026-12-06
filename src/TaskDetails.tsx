@@ -1,3 +1,6 @@
+import type { Key } from './i18n/core.js';
+import { priorityKeys } from './i18n/taskLabels.js';
+import { useI18n } from './i18n/context.js';
 import { useState } from 'react';
 import { OptionalDateTimeInput } from './OptionalDateTimeInput';
 import { Modal } from './TaskModal';
@@ -11,10 +14,11 @@ export function CategoryOptions({ categories, empty }: { categories: Category[];
   return <><option value="">{empty}</option>{categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</>;
 }
 
-function DateField({ label, value, change, disabled }: { label: string; value: string; change: (value: string) => void; disabled: boolean }) {
+function DateField({ kind, value, change, disabled }: { kind: 'scheduledDate' | 'dueDate'; value: string; change: (value: string) => void; disabled: boolean }) {
+  const { t } = useI18n();
   return <div className="task-date-field">
-    <label>{label}<OptionalDateTimeInput type="date" value={value} emptyText="No date set" disabled={disabled} onChange={change} /></label>
-    <button type="button" disabled={disabled} aria-label={`Set ${label.toLowerCase()} to today`} onClick={() => change(localDay(new Date()))}>Today</button>
+    <label>{t(kind)}<OptionalDateTimeInput type="date" value={value} emptyText={t('noDateSet')} disabled={disabled} onChange={change} /></label>
+    <button type="button" disabled={disabled} aria-label={t(kind === 'scheduledDate' ? 'setScheduledToday' : 'setDueToday')} onClick={() => change(localDay(new Date()))}>{t('today')}</button>
   </div>;
 }
 
@@ -44,8 +48,9 @@ function subtaskChanges(taskId: string, original: Subtask[], draft: DraftSubtask
 
 export function TaskDetails({ task, categories, history, subtasks, run, onClose }: {
   task: Task; categories: Category[]; history: ScheduleChange[]; subtasks: Subtask[];
-  run: (action: TaskAction, onError: (message: string) => void) => Promise<boolean>; onClose: () => void;
+  run: (action: TaskAction, onError: (message: Key) => void) => Promise<boolean>; onClose: () => void;
 }) {
+  const { t, calendar, time } = useI18n();
   const [original] = useState(task);
   const [draft, setDraft] = useState(task);
   const [originalSubtasks] = useState(subtasks);
@@ -54,7 +59,7 @@ export function TaskDetails({ task, categories, history, subtasks, run, onClose 
   const [reminders, setReminders] = useState<TaskReminderPreferences>();
   const [command, setCommand] = useState<TaskCommand>();
   const [saving, setSaving] = useState(false);
-  const [failure, setFailure] = useState('');
+  const [failure, setFailure] = useState<Key | ''>('');
   const [scope, setScope] = useState<EditScope>('this');
   const readOnly = Boolean(task.trashedAt || task.skippedAt);
 
@@ -65,18 +70,18 @@ export function TaskDetails({ task, categories, history, subtasks, run, onClose 
       action = command;
     } else {
       const title = draft.title.trim();
-      if (!title) { setFailure('Enter a task title.'); return; }
+      if (!title) { setFailure('enterTitle'); return; }
       const repeatEdit = JSON.stringify(repeat.rule) === JSON.stringify(original.recurrence) ? undefined : repeat;
       if (repeat.rule && !draft.scheduledDate && !task.completedAt) {
-        setFailure('Choose a scheduled date for the repeating task.'); return;
+        setFailure('repeatDateRequired'); return;
       }
       if (repeatEdit?.rule) {
         const { interval, frequency, monthDay } = repeatEdit.rule;
         if (!Number.isInteger(interval) || interval < 1 || interval > 65535) {
-          setFailure('Enter a repeat interval from 1 to 65535.'); return;
+          setFailure('repeatIntervalInvalid'); return;
         }
         if (frequency === 'months' && monthDay !== null && (!Number.isInteger(monthDay) || monthDay < 1 || monthDay > 31)) {
-          setFailure('Enter a day from 1 to 31.'); return;
+          setFailure('monthDayInvalid'); return;
         }
       }
 
@@ -104,46 +109,46 @@ export function TaskDetails({ task, categories, history, subtasks, run, onClose 
     setCommand(next);
   }
 
-  return <Modal title="Task details" onClose={() => { if (!saving) onClose(); }}>
+  return <Modal title={t('taskDetails')} onClose={() => { if (!saving) onClose(); }}>
     <fieldset className="task-form task-detail-fields" hidden={Boolean(command)} disabled={saving}>
-      {task.seriesId && !readOnly && <label>Apply task edits to<select value={scope} onChange={(event) => setScope(event.target.value as EditScope)}><ScopeOptions /></select></label>}
-      {task.originSeriesId && !task.seriesId && <p className="task-hint">From a repeating task.</p>}
-      <label>Task title<input value={draft.title} readOnly={readOnly} onChange={(event) => setDraft({ ...draft, title: event.target.value })} /></label>
+      {task.seriesId && !readOnly && <label>{t('applyEditsTo')}<select value={scope} onChange={(event) => setScope(event.target.value as EditScope)}><ScopeOptions /></select></label>}
+      {task.originSeriesId && !task.seriesId && <p className="task-hint">{t('fromRepeatingTask')}</p>}
+      <label>{t('taskTitle')}<input value={draft.title} readOnly={readOnly} onChange={(event) => setDraft({ ...draft, title: event.target.value })} /></label>
       <div className="task-form-pair">
-        <label>Priority<select value={draft.priority} disabled={readOnly} onChange={(event) => setDraft({ ...draft, priority: event.target.value as Task['priority'] })}>
-          {priorities.map((priority) => <option key={priority} value={priority}>{priority[0].toUpperCase() + priority.slice(1)}</option>)}
+        <label>{t('priority')}<select value={draft.priority} disabled={readOnly} onChange={(event) => setDraft({ ...draft, priority: event.target.value as Task['priority'] })}>
+          {priorities.map((priority) => <option key={priority} value={priority}>{t(priorityKeys[priority])}</option>)}
         </select></label>
-        <label>Category<select value={draft.categoryId ?? ''} disabled={readOnly} onChange={(event) => setDraft({ ...draft, categoryId: event.target.value || null })}>
-          <CategoryOptions categories={categories} empty="None" />
+        <label>{t('category')}<select value={draft.categoryId ?? ''} disabled={readOnly} onChange={(event) => setDraft({ ...draft, categoryId: event.target.value || null })}>
+          <CategoryOptions categories={categories} empty={t('none')} />
         </select></label>
       </div>
-      <DateField label="Scheduled date" value={draft.scheduledDate ?? ''} disabled={readOnly} change={(value) => setDraft({ ...draft, scheduledDate: value || null })} />
-      <DateField label="Due date" value={draft.dueDate ?? ''} disabled={readOnly}
+      <DateField kind="scheduledDate" value={draft.scheduledDate ?? ''} disabled={readOnly} change={(value) => setDraft({ ...draft, scheduledDate: value || null })} />
+      <DateField kind="dueDate" value={draft.dueDate ?? ''} disabled={readOnly}
         change={(value) => setDraft({ ...draft, dueDate: value || null, dueTime: value ? draft.dueTime : null })} />
-      {draft.dueDate && <label>Due time
-        <OptionalDateTimeInput type="time" value={draft.dueTime ?? ''} emptyText="No time set" disabled={readOnly}
+      {draft.dueDate && <label>{t('dueTime')}
+        <OptionalDateTimeInput type="time" value={draft.dueTime ?? ''} emptyText={t('noTimeSet')} disabled={readOnly}
           onChange={(value) => setDraft({ ...draft, dueTime: value || null })} />
-        {!draft.dueTime && <small>Defaults to 23:59</small>}
+        {!draft.dueTime && <small>{t('defaultDueTime', { time: time('23:59') })}</small>}
       </label>}
-      <label>Notes<textarea rows={3} value={draft.notes} readOnly={readOnly} onChange={(event) => setDraft({ ...draft, notes: event.target.value })} /></label>
-      {history.length > 0 && <details className="task-history"><summary>Schedule history</summary><ul>
-        {history.map((entry, index) => <li key={`${entry.changedAt}-${index}`}>{entry.previousDate} → {entry.nextDate ?? 'No Date'}{entry.automatic && ' · Rescheduled'}</li>)}
+      <label>{t('notes')}<textarea rows={3} value={draft.notes} readOnly={readOnly} onChange={(event) => setDraft({ ...draft, notes: event.target.value })} /></label>
+      {history.length > 0 && <details className="task-history"><summary>{t('scheduleHistory')}</summary><ul>
+        {history.map((entry, index) => <li key={`${entry.changedAt}-${index}`}>{calendar(entry.previousDate)} → {entry.nextDate ? calendar(entry.nextDate) : t('noDate')}{entry.automatic && ` · ${t('rescheduled')}`}</li>)}
       </ul></details>}
       {!task.completedAt && !readOnly && <TaskReminders task={draft} draft={reminders} onChange={setReminders} />}
       <TaskAdvanced task={{ ...task, scheduledDate: draft.scheduledDate }} subtasks={draftSubtasks} onSubtasksChange={setDraftSubtasks}
         repeat={repeat} onRepeatChange={setRepeat} onCommand={chooseCommand} />
     </fieldset>
     {command && <div className="task-form">
-      <h3>{command.kind === 'trashTask' ? 'Move to Trash?' : 'Skip this occurrence?'}</h3>
-      {task.seriesId && command.kind === 'trashTask' && <label>Move to Trash scope
+      <h3>{t(command.kind === 'trashTask' ? 'confirmTrash' : 'confirmSkip')}</h3>
+      {task.seriesId && command.kind === 'trashTask' && <label>{t('trashScope')}
         <select value={command.scope} disabled={saving} onChange={(event) => setCommand({ ...command, scope: event.target.value as EditScope })}><ScopeOptions /></select>
       </label>}
     </div>}
     {!readOnly && <footer className="task-detail-footer">
-      {failure && <p className="task-hint" role="alert">{failure}</p>}
+      {failure && <p className="task-hint" role="alert">{t(failure, failure === 'repeatIntervalInvalid' ? { min: 1, max: 65535 } : undefined)}</p>}
       <div className="task-actions">
-        <button type="button" disabled={saving} onClick={() => command ? chooseCommand() : onClose()}>Cancel</button>
-        <button type="button" className="task-primary" disabled={saving} onClick={() => void confirm()}>{saving ? 'Saving…' : 'Confirm'}</button>
+        <button type="button" disabled={saving} onClick={() => command ? chooseCommand() : onClose()}>{t('cancel')}</button>
+        <button type="button" className="task-primary" disabled={saving} onClick={() => void confirm()}>{t(saving ? 'saving' : 'confirm')}</button>
       </div>
     </footer>}
   </Modal>;

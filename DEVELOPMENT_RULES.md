@@ -15,6 +15,10 @@ Make routine technical decisions, fix bugs, and rerun tests independently. Inter
 
 ---
 
+## Interface localization
+
+Keep user-facing text and accessible labels in both local catalogs. Format dates and numbers in the active locale, and keep user data and action identifiers independent of the display language. [Internationalization guide](docs/internationalization.md)
+
 ## Desktop releases
 
 Use [the release guide](docs/auto-updater/RELEASE_GUIDE.md) for version changes and tag-triggered drafts. Ordinary PR and main CI use disposable updater signing keys. Production updater secrets belong to the protected tag release environment.

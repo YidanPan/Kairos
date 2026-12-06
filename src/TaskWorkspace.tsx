@@ -1,3 +1,7 @@
+import { failureKey } from './i18n/feedback.js';
+import type { Key } from './i18n/core.js';
+import { priorityKeys } from './i18n/taskLabels.js';
+import { useI18n } from './i18n/context.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { listen } from '@tauri-apps/api/event';
@@ -13,14 +17,12 @@ import { DailyProgress, TaskStatistics } from './TaskStatistics';
 import { activeTasks, emptyFilters, filterTasks, groupTasks, isOverdue, localDay, moveTask, priorities, sections, taskSection, taskStatus } from './taskModel';
 import type { Board, Category, Priority, Section, SortMode, Subtask, Task, TaskAction } from './taskModel';
 
-const dateFormat = new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
+const dateOptions = { weekday: 'long', month: 'long', day: 'numeric' } as const;
+const sectionKeys = { Today: 'today', Upcoming: 'upcoming', 'No Date': 'noDate' } as const satisfies Record<Section, Key>;
 const newCategory = (): Category => ({ id: crypto.randomUUID(), name: '', color: '#888888' });
 
-function readableDate(value: string | null) {
-  return value ? new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' }).format(new Date(`${value}T12:00:00`)) : '';
-}
-
 function Categories({ categories, run, onClose }: { categories: Category[]; run: (action: TaskAction) => Promise<boolean>; onClose: () => void }) {
+  const { t } = useI18n();
   const [draft, setDraft] = useState(newCategory);
   const [removing, setRemoving] = useState(false);
   const [replacement, setReplacement] = useState('');
@@ -43,31 +45,31 @@ function Categories({ categories, run, onClose }: { categories: Category[]; run:
     if (success) select(newCategory());
   }
 
-  return <Modal title="Categories" onClose={onClose}>
-    <div className="category-choices" aria-label="Existing categories">
+  return <Modal title={t('categories')} onClose={onClose}>
+    <div className="category-choices" aria-label={t('existingCategories')}>
       {categories.map((category) => <button key={category.id} type="button" aria-pressed={draft.id === category.id} onClick={() => select(category)}>
         <span className="category-dot" style={{ backgroundColor: category.color }} />{category.name}
       </button>)}
-      {existing && <button type="button" onClick={() => select(newCategory())}>New category</button>}
+      {existing && <button type="button" onClick={() => select(newCategory())}>{t('newCategory')}</button>}
     </div>
     {removing ? <div className="task-form">
-      <label>Move tasks to<select value={replacement} onChange={(event) => setReplacement(event.target.value)}>
-        <CategoryOptions categories={categories.filter((category) => category.id !== draft.id)} empty="None" />
+      <label>{t('moveTasksTo')}<select value={replacement} onChange={(event) => setReplacement(event.target.value)}>
+        <CategoryOptions categories={categories.filter((category) => category.id !== draft.id)} empty={t('none')} />
       </select></label>
-      <div className="task-actions"><button type="button" onClick={() => setRemoving(false)}>Cancel</button>
-        <button type="button" className="task-danger" disabled={busy} onClick={() => void submit({ kind: 'deleteCategory', id: draft.id, replacement: replacement || null })}>Remove category</button></div>
+      <div className="task-actions"><button type="button" onClick={() => setRemoving(false)}>{t('cancel')}</button>
+        <button type="button" className="task-danger" disabled={busy} onClick={() => void submit({ kind: 'deleteCategory', id: draft.id, replacement: replacement || null })}>{t('removeCategory')}</button></div>
     </div> : <form className="task-form" onSubmit={(event) => { event.preventDefault(); void submit({ kind: 'saveCategory', ...draft }); }}>
       <div className="category-edit">
-        <label>Category name<input value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} required /></label>
-        <label>Color<input type="color" value={draft.color} onChange={(event) => setDraft({ ...draft, color: event.target.value })} /></label>
+        <label>{t('categoryName')}<input value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} required /></label>
+        <label>{t('color')}<input type="color" value={draft.color} onChange={(event) => setDraft({ ...draft, color: event.target.value })} /></label>
       </div>
       <div className="task-actions">
-        {existing && <button type="button" onClick={() => setRemoving(true)}>Remove…</button>}
-        <button type="submit" className="task-primary" disabled={busy || !draft.name.trim()}>{existing ? 'Save category' : 'Add category'}</button>
+        {existing && <button type="button" onClick={() => setRemoving(true)}>{t('removeEllipsis')}</button>}
+        <button type="submit" className="task-primary" disabled={busy || !draft.name.trim()}>{t(existing ? 'saveCategory' : 'addCategory')}</button>
       </div>
     </form>}
     {existing && !removing && <CategoryReminders key={draft.id} id={draft.id} />}
-    {failed && <p className="task-hint" role="alert">The category change could not be saved. Check its name and try again.</p>}
+    {failed && <p className="task-hint" role="alert">{t('categorySaveFailed')}</p>}
   </Modal>;
 }
 
@@ -75,7 +77,11 @@ function TaskRow({ task, category, subtasks, now, manual, onOpen, onToggle, onDr
   task: Task; category?: Category; subtasks: Subtask[]; now: Date; manual: boolean; onOpen: () => void; onToggle: () => void;
   onDrop: (id: string) => void; onMove: (offset: number) => void;
 }) {
+  const { t, calendar, time, number } = useI18n();
   const status = taskStatus(task, now);
+  const statusText = status?.kind === 'overdue'
+    ? status.days > 0 ? t('overdueDays', { count: status.days }) : t('overdue')
+    : status ? t('rescheduled') : '';
   return <li className="task-row" draggable={manual} onDragStart={(event) => {
     event.dataTransfer.setData('text/plain', task.id);
     event.dataTransfer.effectAllowed = 'move';
@@ -84,29 +90,30 @@ function TaskRow({ task, category, subtasks, now, manual, onOpen, onToggle, onDr
     event.preventDefault();
     onDrop(event.dataTransfer.getData('text/plain'));
   }}>
-    <input className="task-check" type="checkbox" checked={Boolean(task.completedAt)} aria-label={`${task.completedAt ? 'Restore' : 'Complete'} ${task.title}`} onChange={onToggle} />
+    <input className="task-check" type="checkbox" checked={Boolean(task.completedAt)} aria-label={t(task.completedAt ? 'restoreTask' : 'completeTask', { title: task.title })} onChange={onToggle} />
     <button type="button" className="task-title" onClick={onOpen}>{task.title}</button>
     <div className="task-indicators">
-      {status && <span className="task-state" data-overdue={isOverdue(task, now)}>{status}</span>}
-      {subtasks.length > 0 && <span className="task-state" aria-label="Subtask progress">{subtasks.filter((item) => item.completedAt).length}/{subtasks.length}</span>}
+      {statusText && <span className="task-state" data-overdue={isOverdue(task, now)}>{statusText}</span>}
+      {subtasks.length > 0 && <span className="task-state" aria-label={t('subtaskProgress')}>{number(subtasks.filter((item) => item.completedAt).length)}/{number(subtasks.length)}</span>}
     </div>
-    {manual && <div className="task-reorder"><button type="button" aria-label={`Move ${task.title} up`} onClick={() => onMove(-1)}>↑</button>
-      <button type="button" aria-label={`Move ${task.title} down`} onClick={() => onMove(1)}>↓</button></div>}
+    {manual && <div className="task-reorder"><button type="button" aria-label={t('moveTaskUp', { title: task.title })} onClick={() => onMove(-1)}>↑</button>
+      <button type="button" aria-label={t('moveTaskDown', { title: task.title })} onClick={() => onMove(1)}>↓</button></div>}
     <div className="task-metadata">
-      <span data-priority={task.priority}>{task.priority}</span>
+      <span data-priority={task.priority}>{t(priorityKeys[task.priority])}</span>
       {category && <span><i className="category-dot" style={{ backgroundColor: category.color }} />{category.name}</span>}
-      {task.scheduledDate && <span>Scheduled {readableDate(task.scheduledDate)}</span>}
-      {task.dueDate && <span>Due {readableDate(task.dueDate)} · {task.dueTime ?? '23:59'}</span>}
+      {task.scheduledDate && <span>{t('scheduledOn', { date: calendar(task.scheduledDate) })}</span>}
+      {task.dueDate && <span>{t('dueOn', { date: calendar(task.dueDate), time: time(task.dueTime ?? '23:59') })}</span>}
     </div>
   </li>;
 }
 
-export function TaskWorkspace({ active, greeting, startupPage = 'tasks', onOpenSettings, onShowTasks }: {
-  active: boolean; greeting: string; startupPage?: StartupPage; onOpenSettings: () => void; onShowTasks: () => void;
+export function TaskWorkspace({ active, greeting, isDefaultGreeting, startupPage = 'tasks', onOpenSettings, onShowTasks }: {
+  active: boolean; greeting: string; isDefaultGreeting: boolean; startupPage?: StartupPage; onOpenSettings: () => void; onShowTasks: () => void;
 }) {
+  const { t, date } = useI18n();
   const [board, setBoard] = useState<Board>();
   const [now, setNow] = useState(() => new Date());
-  const [error, setError] = useState('');
+  const [error, setError] = useState<Key | ''>('');
   const [quickAdd, setQuickAdd] = useState(false);
   const [newTitle, setNewTitle] = useState('');
   const [saving, setSaving] = useState(false);
@@ -126,7 +133,7 @@ export function TaskWorkspace({ active, greeting, startupPage = 'tasks', onOpenS
   const filterOpen = toolbarPanel === 'filter';
   const setRemindersOpen = useCallback((open: boolean) => setToolbarPanel(open ? 'reminders' : null), []);
 
-  const run = useCallback((action?: TaskAction, onError: (message: string) => void = setError) => {
+  const run = useCallback((action?: TaskAction, onError: (message: Key) => void = setError) => {
     const result = queue.current.then(async () => {
       const next = await taskBoard(action);
       setBoard(next);
@@ -134,7 +141,7 @@ export function TaskWorkspace({ active, greeting, startupPage = 'tasks', onOpenS
       if (action) setError('');
       return true;
     }).catch((reason: unknown) => {
-      onError(typeof reason === 'string' ? reason : 'Kairos could not save or load tasks.');
+      onError(failureKey(reason, 'taskOperationFailed'));
       return false;
     });
     queue.current = result.then(() => undefined);
@@ -217,7 +224,7 @@ export function TaskWorkspace({ active, greeting, startupPage = 'tasks', onOpenS
   }
 
   if (!board) return <div className="workspace-message" role={error ? 'alert' : 'status'}>
-    {error || 'Loading tasks…'}{error && <button type="button" onClick={() => { setError(''); void run(); }}>Try again</button>}
+    {t(error || 'loadingTasks')}{error && <button type="button" onClick={() => { setError(''); void run(); }}>{t('tryAgain')}</button>}
   </div>;
 
   const detail = board.tasks.find((task) => task.id === detailId);
@@ -263,13 +270,17 @@ export function TaskWorkspace({ active, greeting, startupPage = 'tasks', onOpenS
 
   return <div className="task-workspace">
     <div className="task-toolbar">
-      <div className="workspace-summary"><div><time dateTime={today}>{dateFormat.format(now)}</time><h2>{greeting}</h2></div>
-        <button type="button" className="quick-add-button" aria-label="New task" aria-expanded={quickAdd} onClick={() => setQuickAdd((open) => !open)}>+</button>
+      <div className="workspace-summary">
+        <div>
+          <time dateTime={today}>{date(now, dateOptions)}</time>
+          <h2 className={isDefaultGreeting ? 'default-greeting' : undefined}>{greeting}</h2>
+        </div>
+        <button type="button" className="quick-add-button" aria-label={t('newTask')} aria-expanded={quickAdd} onClick={() => setQuickAdd((open) => !open)}>+</button>
       </div>
       {quickAdd && <form className="quick-add-form" onSubmit={(event) => void add(event)}>
-        <input ref={addInput} aria-label="New task title" placeholder="New task…" value={newTitle} onChange={(event) => setNewTitle(event.target.value)}
+        <input ref={addInput} aria-label={t('newTaskTitle')} placeholder={t('newTaskPlaceholder')} value={newTitle} onChange={(event) => setNewTitle(event.target.value)}
           onKeyDown={(event) => { if (event.key === 'Escape') { setQuickAdd(false); setNewTitle(''); } }} />
-        <button type="submit" disabled={saving || !newTitle.trim()}>Add</button>
+        <button type="submit" disabled={saving || !newTitle.trim()}>{t('add')}</button>
       </form>}
       <DailyProgress completed={board.statistics.completedToday} total={totalToday} />
       <div className="task-controls">
@@ -277,60 +288,60 @@ export function TaskWorkspace({ active, greeting, startupPage = 'tasks', onOpenS
           <button type="button" aria-expanded={searchOpen} aria-controls={searchOpen ? 'task-search' : undefined} onClick={() => {
             if (searchOpen) setQuery('');
             setToolbarPanel(searchOpen ? null : 'search');
-          }}>Search{query.trim() && ' ·'}</button>
+          }}>{t('search')}{query.trim() && ' ·'}</button>
           <div className="task-filter-anchor">
-            <button type="button" aria-expanded={filterOpen} aria-controls="task-filters" onClick={() => setToolbarPanel(filterOpen ? null : 'filter')}>Filter{filtering && ' ·'}</button>
-            <div id="task-filters" className="task-control-filters" role="group" aria-label="Task filters" hidden={!filterOpen}
+            <button type="button" aria-expanded={filterOpen} aria-controls="task-filters" onClick={() => setToolbarPanel(filterOpen ? null : 'filter')}>{t('filter')}{filtering && ' ·'}</button>
+            <div id="task-filters" className="task-control-filters" role="group" aria-label={t('taskFilters')} hidden={!filterOpen}
               onKeyDown={(event) => { if (event.key === 'Escape') setToolbarPanel(null); }}>
-              <label>Category<select aria-label="Filter by category" value={filterCategory} onChange={(event) => setFilters({ ...filters, categoryId: event.target.value })}><CategoryOptions categories={board.categories} empty="All categories" /></select></label>
-              <label>Priority<select aria-label="Filter by priority" value={filters.priority} onChange={(event) => setFilters({ ...filters, priority: event.target.value as Priority | '' })}>
-                <option value="">All priorities</option>{priorities.map((priority) => <option key={priority} value={priority}>{priority[0].toUpperCase() + priority.slice(1)}</option>)}
+              <label>{t('category')}<select aria-label={t('filterCategory')} value={filterCategory} onChange={(event) => setFilters({ ...filters, categoryId: event.target.value })}><CategoryOptions categories={board.categories} empty={t('allCategories')} /></select></label>
+              <label>{t('priority')}<select aria-label={t('filterPriority')} value={filters.priority} onChange={(event) => setFilters({ ...filters, priority: event.target.value as Priority | '' })}>
+                <option value="">{t('allPriorities')}</option>{priorities.map((priority) => <option key={priority} value={priority}>{t(priorityKeys[priority])}</option>)}
               </select></label>
-              <label>Scheduled date<OptionalDateTimeInput type="date" value={filters.scheduledDate} emptyText="Any date"
+              <label>{t('scheduledDate')}<OptionalDateTimeInput type="date" value={filters.scheduledDate} emptyText={t('anyDate')}
                 onChange={(scheduledDate) => setFilters({ ...filters, scheduledDate })} /></label>
-              <label>Due date<OptionalDateTimeInput type="date" value={filters.dueDate} emptyText="Any date"
+              <label>{t('dueDate')}<OptionalDateTimeInput type="date" value={filters.dueDate} emptyText={t('anyDate')}
                 onChange={(dueDate) => setFilters({ ...filters, dueDate })} /></label>
-              <label>Overdue<select value={filters.overdue} onChange={(event) => setFilters({ ...filters, overdue: event.target.value as typeof filters.overdue })}>
-                <option value="">Any</option><option value="yes">Overdue</option><option value="no">Not overdue</option>
+              <label>{t('overdue')}<select value={filters.overdue} onChange={(event) => setFilters({ ...filters, overdue: event.target.value as typeof filters.overdue })}>
+                <option value="">{t('any')}</option><option value="yes">{t('overdue')}</option><option value="no">{t('notOverdue')}</option>
               </select></label>
-              <button type="button" disabled={!filtering} onClick={() => setFilters(emptyFilters)}>Clear all</button>
+              <button type="button" disabled={!filtering} onClick={() => setFilters(emptyFilters)}>{t('clearAll')}</button>
             </div>
           </div>
-        </> : <button type="button" onClick={() => setView('tasks')}>Tasks</button>}
+        </> : <button type="button" onClick={() => setView('tasks')}>{t('tasks')}</button>}
         <details className="workspace-more" ref={moreMenu} open={toolbarPanel === 'more'} onKeyDown={(event) => {
           if (event.key === 'Escape') chooseMore(() => moreMenu.current?.querySelector('summary')?.focus());
         }}>
           <summary onClick={(event) => {
             event.preventDefault();
             setToolbarPanel(toolbarPanel === 'more' ? null : 'more');
-          }}>More</summary>
+          }}>{t('more')}</summary>
           <div className="workspace-more-actions">
-            <button type="button" onClick={() => chooseMore(() => setView('completed'))}>Completed</button>
-            <button type="button" onClick={() => chooseMore(() => setStatisticsOpen(true))}>Statistics</button>
-            <button type="button" onClick={() => chooseMore(() => setView('trash'))}>Trash</button>
-            {archives.skipped.length > 0 && <button type="button" onClick={() => chooseMore(() => setView('skipped'))}>Skipped</button>}
-            <button type="button" onClick={() => chooseMore(() => setCategoriesOpen(true))}>Categories</button>
-            <button type="button" onClick={() => chooseMore(onOpenSettings)}>Settings</button>
+            <button type="button" onClick={() => chooseMore(() => setView('completed'))}>{t('completed')}</button>
+            <button type="button" onClick={() => chooseMore(() => setStatisticsOpen(true))}>{t('statistics')}</button>
+            <button type="button" onClick={() => chooseMore(() => setView('trash'))}>{t('trash')}</button>
+            {archives.skipped.length > 0 && <button type="button" onClick={() => chooseMore(() => setView('skipped'))}>{t('skipped')}</button>}
+            <button type="button" onClick={() => chooseMore(() => setCategoriesOpen(true))}>{t('categories')}</button>
+            <button type="button" onClick={() => chooseMore(onOpenSettings)}>{t('settings')}</button>
           </div>
         </details>
         <ReminderHub active={active} open={toolbarPanel === 'reminders'} onOpenChange={setRemindersOpen}
           onShowTasks={onShowTasks} openTask={setDetailId} completeTask={(id) => run({ kind: 'setCompleted', id, completed: true })} />
-        <select aria-label="Task order" value={board.sortMode} onPointerDown={() => setToolbarPanel(null)}
+        <select aria-label={t('taskOrder')} value={board.sortMode} onPointerDown={() => setToolbarPanel(null)}
           onKeyDown={() => setToolbarPanel(null)} onChange={(event) => {
             setToolbarPanel(null);
             void run({ kind: 'setSort', mode: event.target.value as SortMode });
           }}>
-          <option value="automatic">Automatic</option><option value="manual">Manual</option>
+          <option value="automatic">{t('automatic')}</option><option value="manual">{t('manual')}</option>
         </select>
       </div>
-      {searchOpen && view === 'tasks' && <input id="task-search" type="search" ref={searchInput} className="task-search" aria-label="Search task titles and notes" placeholder="Search tasks…"
+      {searchOpen && view === 'tasks' && <input id="task-search" type="search" ref={searchInput} className="task-search" aria-label={t('searchTaskTitlesNotes')} placeholder={t('searchTasks')}
         value={query} onChange={(event) => setQuery(event.target.value)} onKeyDown={(event) => {
           if (event.key === 'Escape') { setQuery(''); setToolbarPanel(null); }
         }} />}
     </div>
-    {error && <p className="task-hint task-error" role="alert">{error}<button type="button" aria-label="Dismiss error" onClick={() => setError('')}>×</button></p>}
-    {view === 'tasks' ? sections.map((section) => <section className="task-section" key={section}><h3>{section}</h3>
-      {grouped[section].length ? <ul>{grouped[section].map((task, index) => row(task, section, index))}</ul> : <p className="task-hint">No tasks</p>}
+    {error && <p className="task-hint task-error" role="alert">{t(error)}<button type="button" aria-label={t('dismissError')} onClick={() => setError('')}>×</button></p>}
+    {view === 'tasks' ? sections.map((section) => <section className="task-section" key={section}><h3>{t(sectionKeys[section])}</h3>
+      {grouped[section].length ? <ul>{grouped[section].map((task, index) => row(task, section, index))}</ul> : <p className="task-hint">{t('noTasks')}</p>}
     </section>) : <TaskHistory key={view} kind={view} items={archives[view]} run={run} openTask={setDetailId} />}
     {active && detail && <TaskDetails key={detail.id} task={detail} categories={board.categories} history={board.scheduleHistory.filter((entry) => entry.taskId === detail.id)}
       subtasks={subtasksByTask.get(detail.id) ?? []} run={run} onClose={() => setDetailId(undefined)} />}

@@ -179,30 +179,38 @@ fn check_integrity(db: &Connection) -> Result<()> {
 
 fn snapshot(source: &Connection, dest: &Path, overwrite: bool) -> Result<()> {
     let parent = dest.parent().ok_or("Choose a backup file location.")?;
-    fs::create_dir_all(parent).map_err(error)?;
-    let pending = NamedTempFile::new_in(parent).map_err(error)?;
+    fs::create_dir_all(parent).map_err(|reason| format!("Create backup directory: {reason}"))?;
+    let pending = NamedTempFile::new_in(parent)
+        .map_err(|reason| format!("Create temporary backup file: {reason}"))?;
     {
-        let mut copy = Connection::open(pending.path()).map_err(error)?;
-        copy_database(source, &mut copy)?;
+        let mut copy = Connection::open(pending.path())
+            .map_err(|reason| format!("Open temporary backup database: {reason}"))?;
+        copy_database(source, &mut copy)
+            .map_err(|reason| format!("Copy SQLite database: {reason}"))?;
         if storage::version(&copy).map_err(error)? >= 8 {
             copy.execute("DELETE FROM reminder_activation_tokens", [])
-                .map_err(error)?;
+                .map_err(|reason| {
+                    format!("Remove transient reminder tokens from backup: {reason}")
+                })?;
         }
         let mode: String = copy
             .query_row("PRAGMA journal_mode = DELETE", [], |row| row.get(0))
-            .map_err(error)?;
+            .map_err(|reason| format!("Finalize standalone backup: {reason}"))?;
         if mode != "delete" {
             return Err("Kairos could not create a standalone backup.".into());
         }
-        check_integrity(&copy)?;
+        check_integrity(&copy).map_err(|reason| format!("Validate temporary backup: {reason}"))?;
     }
-    pending.as_file().sync_all().map_err(error)?;
+    pending
+        .as_file()
+        .sync_all()
+        .map_err(|reason| format!("Flush backup file: {reason}"))?;
     if overwrite {
         pending.persist(dest)
     } else {
         pending.persist_noclobber(dest)
     }
-    .map_err(error)?;
+    .map_err(|reason| format!("Publish verified backup: {reason}"))?;
     Ok(())
 }
 
@@ -268,11 +276,50 @@ pub fn start(app: &AppHandle) {
 }
 
 #[cfg(windows)]
-pub fn before_update(data: &Path) -> Result<()> {
-    if data.join(storage::FILE_NAME).is_file() {
-        before_change(data)?;
-    }
-    Ok(())
+pub fn before_update(
+    data: &Path,
+    mut log: impl FnMut(std::fmt::Arguments<'_>),
+) -> Result<Option<PathBuf>> {
+    with_lock(|| {
+        let source = data.join(storage::FILE_NAME);
+        log(format_args!("Inspecting source: {}", source.display()));
+        match fs::symlink_metadata(&source) {
+            Ok(_) => {}
+            Err(reason) if reason.kind() == io::ErrorKind::NotFound => {
+                let profile = data
+                    .parent()
+                    .ok_or("The roaming profile path is invalid.")?;
+                fs::metadata(profile)
+                    .map_err(|reason| format!("Check roaming profile: {reason}"))?;
+                for suffix in ["-wal", "-shm", "-journal"] {
+                    let sidecar = data.join(format!("{}{suffix}", storage::FILE_NAME));
+                    match fs::symlink_metadata(sidecar) {
+                        Ok(_) => {
+                            return Err(
+                                "Database file is missing but SQLite side files remain.".into()
+                            )
+                        }
+                        Err(reason) if reason.kind() == io::ErrorKind::NotFound => {}
+                        Err(reason) => return Err(format!("Check SQLite side files: {reason}")),
+                    }
+                }
+                return Ok(None);
+            }
+            Err(reason) => return Err(format!("Check existing database: {reason}")),
+        }
+        let db = read_only(&source)
+            .map_err(|reason| format!("Open existing database read-only: {reason}"))?;
+        let directory = directory_setting(&db)
+            .map_err(|reason| format!("Read backup folder preference: {reason}"))?;
+        let folder = backup_folder(data, directory.as_deref());
+        if !folder.is_absolute() {
+            return Err("The configured backup folder is not an absolute Windows path.".into());
+        }
+        let destination = folder.join(backup_name());
+        log(format_args!("Destination: {}", destination.display()));
+        snapshot(&db, &destination, false)?;
+        Ok(Some(destination))
+    })
 }
 
 fn reject_sidecars(path: &Path) -> Result<()> {
@@ -463,7 +510,10 @@ pub async fn set_backup_directory(app: AppHandle, reset: bool) -> Result<BackupS
         let folder = if reset { None } else {
             #[cfg(any(windows, target_os = "macos"))]
             {
-                let Some(folder) = app.dialog().file().set_title("Choose a Kairos backup folder").blocking_pick_folder() else { return with_lock(|| status(&data)); };
+                let text = crate::language::locale(&app).strings();
+                let Some(folder) = app.dialog().file().set_title(&text.backup_folder).blocking_pick_folder() else {
+                    return with_lock(|| status(&data));
+                };
                 Some(folder.into_path().map_err(error)?)
             }
             #[cfg(not(any(windows, target_os = "macos")))]
@@ -495,7 +545,10 @@ pub async fn export_backup(app: AppHandle) -> Result<bool> {
                 .dialog()
                 .file()
                 .set_file_name(&name)
-                .add_filter("Kairos backup", &["sqlite3"])
+                .add_filter(
+                    &crate::language::locale(&app).strings().backup_file,
+                    &["sqlite3"],
+                )
                 .blocking_save_file()
             else {
                 return Ok(false);
@@ -554,11 +607,12 @@ pub async fn preview_restore(
             #[cfg(any(windows, target_os = "macos"))]
             {
                 use tauri_plugin_dialog::DialogExt;
+                let text = crate::language::locale(&app).strings();
                 let Some(file) = app
                     .dialog()
                     .file()
-                    .set_title("Open a Kairos backup")
-                    .add_filter("Kairos backup", &["sqlite3", "db", "sqlite"])
+                    .set_title(&text.backup_open)
+                    .add_filter(&text.backup_file, &["sqlite3", "db", "sqlite"])
                     .blocking_pick_file()
                 else {
                     return Ok(None);

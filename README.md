@@ -105,6 +105,10 @@ Kairos uses zero-cost distribution. Windows releases can show a SmartScreen warn
 
 Users of the 1.0.0 previews need to install the first updater-enabled stable release manually. After that, use **Settings → App Updates → Check for Updates**. Kairos shows the release notes and waits for your confirmation before downloading. Updates preserve the application identifier and its local data directory. [Update guide](docs/auto-updater/README.md)
 
+## Interface language
+
+Choose **System Default**, **简体中文**, or **English** under **Settings → Language**. The choice is saved and takes effect immediately. System Default follows the operating system and uses English for unsupported languages. [Internationalization guide](docs/internationalization.md)
+
 ## Development
 
 Install Git, Node.js (`^20.19.0 || ^22.13.0 || >=24`), and Rust with `rustfmt`. CI uses Node.js 24.15.0 and Rust 1.100.0.

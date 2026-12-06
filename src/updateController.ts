@@ -1,3 +1,5 @@
+import type { Key } from './i18n/core.js';
+
 export type DownloadEvent =
   | { event: 'Started'; data: { contentLength?: number } }
   | { event: 'Progress'; data: { chunkLength: number } }
@@ -16,8 +18,8 @@ type State =
   | { stage: 'idle' | 'checking' | 'upToDate' | 'deferred' | 'installing' }
   | { stage: 'available'; current: string; version: string; notes?: string }
   | { stage: 'downloading'; received: number; total?: number }
-  | { stage: 'restartRequired'; version: string; deferred?: boolean; restarting?: boolean; error?: string }
-  | { stage: 'error'; message: string };
+  | { stage: 'restartRequired'; version: string; deferred?: boolean; restarting?: boolean; error?: Key }
+  | { stage: 'error'; message: Key };
 
 interface Updater {
   check: () => Promise<Candidate | null>;
@@ -25,19 +27,19 @@ interface Updater {
   windows: boolean;
 }
 
-function checkError(reason: unknown) {
+function checkError(reason: unknown): Key {
   const message = String(reason);
   if (/json|decod|expected|invalid type|missing field/i.test(message)) {
-    return 'The update information is invalid. Try again after a new release is published.';
+    return 'updateInvalid';
   }
-  return 'Could not check for updates. Check your connection and try again. An update feed may not be available yet.';
+  return 'updateCheckFailed';
 }
 
-function downloadError(reason: unknown) {
+function downloadError(reason: unknown): Key {
   if (/signature|public key|minisign|verify|signed.*version|version.*signed/i.test(String(reason))) {
-    return 'The update signature could not be verified. Kairos did not install the update.';
+    return 'updateBadSignature';
   }
-  return 'Could not download the update. Check your connection, then check for updates again.';
+  return 'updateDownloadFailed';
 }
 
 export function createUpdateController(api: Updater) {
@@ -96,7 +98,7 @@ export function createUpdateController(api: Updater) {
       if (!api.windows) set({ stage: 'restartRequired', version: candidate.version });
     } catch {
       await candidate.close().catch(() => undefined);
-      set({ stage: 'error', message: 'Could not install the update. Check for updates to retry or use the installer from GitHub Releases.' });
+      set({ stage: 'error', message: 'updateInstallFailed' });
     }
   }
 
@@ -111,7 +113,7 @@ export function createUpdateController(api: Updater) {
     try {
       await api.relaunch();
     } catch {
-      set({ ...pending, error: 'Could not restart Kairos. Quit and reopen Kairos to use the installed update.' });
+      set({ ...pending, error: 'updateRestartFailed' });
     }
   }
 

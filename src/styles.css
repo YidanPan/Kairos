@@ -1,3 +1,10 @@
+@font-face {
+  font-family: 'Kairos Greeting SC';
+  src: url('./assets/kairos-greeting-sc.woff2?no-inline') format('woff2');
+  font-weight: 450;
+  font-display: swap;
+}
+
 :root {
   font-family: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
   font-synthesis: none;
@@ -132,7 +139,14 @@ button:disabled { cursor: default; opacity: .6; }
   font-size: .875rem;
 }
 
-.settings-body #appearance-settings { padding-block-start: 0; border-block-start: 0; }
+.settings-body > :first-child { padding-block-start: 0; border-block-start: 0; }
+.language-settings { gap: 12px; }
+.appearance-settings label > select { min-width: 0; inline-size: min(10rem, 58%); }
+.appearance-settings label { overflow-wrap: anywhere; }
+:lang(zh-CN) .tagline {
+  font-family: 'Songti SC', 'Noto Serif CJK SC', SimSun, serif;
+  letter-spacing: normal;
+}
 .appearance-settings h2 { margin: 0 0 2px; font-size: .875rem; font-weight: 650; }
 .appearance-settings label { display: flex; gap: 10px; align-items: center; justify-content: space-between; }
 .appearance-settings select { min-width: 126px; }
@@ -178,13 +192,26 @@ button:disabled { cursor: default; opacity: .6; }
 .workspace-summary > div { min-width: 0; }
 .workspace-summary time { font-size: .77rem; }
 .workspace-summary h2 { margin: 4px 0 0; font: 1.56rem/1.1 Georgia, serif; letter-spacing: -.035em; overflow-wrap: anywhere; }
+:lang(zh-CN) .workspace-summary h2 {
+  --greeting-serif: Georgia, 'Songti SC', 'Noto Serif CJK SC', SimSun, serif;
+  margin-top: 5px;
+  font: 450 1.4375rem/1.22 var(--greeting-serif);
+  letter-spacing: .035em;
+}
+
+/* The local subset covers the three built-in greetings. Custom text keeps the system serif stack. */
+:lang(zh-CN) .workspace-summary .default-greeting {
+  font-family: 'Kairos Greeting SC', var(--greeting-serif);
+}
+
 .quick-add-button { flex: none; border-radius: 50%; width: 35px; height: 35px; padding: 0 0 2px; font-size: 1.3rem; }
 .task-controls { flex-wrap: wrap; font-size: .76rem; }
 .quick-add-form { margin-bottom: 8px; }
 .task-controls > select { margin-inline-start: auto; }
 .task-controls option, .task-control-filters option, .task-modal option { background: var(--surface); }
 .task-controls [aria-pressed='true'], .category-choices [aria-pressed='true'] { border-color: var(--muted); }
-.quick-add-form input { flex: 1; }
+.quick-add-form input { flex: 1; min-width: 0; }
+.task-actions > button, .update-actions > button { max-width: 100%; overflow-wrap: anywhere; }
 
 .task-search { display: block; width: 100%; margin-top: 7px; font-size: .8rem; }
 .task-filter-anchor, .workspace-more { position: relative; }
@@ -221,6 +248,11 @@ button:disabled { cursor: default; opacity: .6; }
   align-items: end;
   width: min(238px, calc(100vw - 76px));
   gap: 6px;
+}
+@media (max-width: 380px) {
+  .task-controls { position: relative; }
+  .task-filter-anchor { position: static; }
+  .task-control-filters { width: min(238px, 100%); }
 }
 .task-control-filters[hidden] { display: none; }
 .task-control-filters label { display: grid; gap: 3px; min-width: 0; }
@@ -299,9 +331,12 @@ button:disabled { cursor: default; opacity: .6; }
 .task-modal-header h2 { margin: 0; font-size: .91rem; }
 .task-form { display: grid; gap: 9px; font-size: .81rem; }
 .task-form label { display: grid; gap: 3px; min-width: 0; }
-.task-form select { max-width: 100%; }
+.task-form select { min-width: 0; max-width: 100%; }
 .task-form textarea { resize: vertical; }
-.task-form-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.task-form-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+@media (max-width: 360px) {
+  .task-form-pair { grid-template-columns: minmax(0, 1fr); }
+}
 .task-detail-fields { border: 0; padding: 0; margin: 0; min-inline-size: 0; }
 .task-detail-fields[hidden] { display: none; }
 .task-detail-footer { position: sticky; bottom: 0; margin: 10px -14px -14px; padding: 8px 14px; background: var(--surface); border-top: 1px solid var(--border); }

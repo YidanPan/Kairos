@@ -236,7 +236,9 @@ $sourceHash = (Get-FileHash -LiteralPath $database).Hash
 $response = Join-Path $lowLogRoot 'launch.result'
 $argsLine = '--backup-before-update "{0}" "{1}" "{2}" "{3}"' -f $data,$env:LOCALAPPDATA,$lowLogRoot,$response
 Write-Output 'Launching the backup helper with its token verified before execution'
-Add-Type -Path (Join-Path $PSScriptRoot 'low-backup-test-process.cs')
+if (-not ('LowBackupTestProcess' -as [type])) {
+    Add-Type -Path (Join-Path $PSScriptRoot 'low-backup-test-process.cs')
+}
 $lowExit = [LowBackupTestProcess]::Run($lowHelper, $argsLine, $sid)
 $result = @(Get-Content -LiteralPath $response -Encoding Unicode)
 if ($lowExit -ne 0 -or $result[3] -ne 'Verified persistent fallback snapshot.' -or

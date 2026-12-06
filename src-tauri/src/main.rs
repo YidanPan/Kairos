@@ -53,6 +53,10 @@ fn main() {
     {
         std::process::exit(windows_upgrade::run(std::env::args_os().skip(2)));
     }
+    #[cfg(windows)]
+    if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--install-files")) {
+        std::process::exit(windows_upgrade::install::run(std::env::args_os().skip(2)));
+    }
     let context = tauri::generate_context!();
     let builder = tauri::Builder::default();
     #[cfg(any(windows, target_os = "macos"))]

@@ -108,7 +108,10 @@ jobs:
           $sevenZip = Join-Path $env:ProgramFiles '7-Zip/7z.exe'
           & $sevenZip x -y "-o$extract" $installers[0].FullName
           if ($LASTEXITCODE -ne 0) { throw 'Unable to extract the NSIS installer' }
-          $installedExe = Join-Path $extract 'kairos.exe'
+          $images = @(Get-ChildItem -LiteralPath $extract -Recurse -File -Filter 'kairos.exe')
+          if ($images.Count -ne 1) { throw "Expected one staged app in the NSIS package; found $($images.Count)" }
+          $installedExe = $images[0].FullName
+          $payload = $images[0].DirectoryName
           $packagedSqlite = (& $installedExe --sqlite-version | Out-String).Trim()
           if ($LASTEXITCODE -ne 0 -or $packagedSqlite -ne '3.54.1') { throw "Unexpected packaged SQLite version: $packagedSqlite" }
           $pe = [IO.BinaryReader]::new([IO.File]::OpenRead($installedExe))
@@ -126,7 +129,7 @@ jobs:
               (Get-Content -Raw -LiteralPath 'LICENSE')) { throw 'NSIS license page text does not match the project license' }
           $expected = @(Get-Item -LiteralPath 'LICENSE') + @(Get-ChildItem -LiteralPath 'src-tauri/release-notices' -File)
           $expected | ForEach-Object {
-            $resource = Join-Path (Join-Path $extract 'licenses') $_.Name
+            $resource = Join-Path (Join-Path $payload 'licenses') $_.Name
             if (-not (Test-Path -LiteralPath $resource -PathType Leaf)) { throw "Missing NSIS license resource: $resource" }
             if ((Get-FileHash -LiteralPath $resource).Hash -ne (Get-FileHash -LiteralPath $_.FullName).Hash) {
               throw "Unexpected NSIS license resource: $resource"
@@ -150,7 +153,7 @@ jobs:
             if ($dllHeader.ReadUInt32() -ne 0x4550 -or $dllHeader.ReadUInt16() -ne 0x14c) { throw 'NSIS plugin is not x86' }
           } finally { $dllHeader.Dispose() }
           Get-ChildItem -LiteralPath (Join-Path $prepared 'notices') -File | ForEach-Object {
-            $asset = Join-Path (Join-Path $extract 'licenses/nsis-plugin') $_.Name
+            $asset = Join-Path (Join-Path $payload 'licenses/nsis-plugin') $_.Name
             if ((Get-FileHash -LiteralPath $asset).Hash -ne (Get-FileHash -LiteralPath $_.FullName).Hash) {
               throw "Unexpected packaged NSIS plugin notice: $($_.Name)"
             }

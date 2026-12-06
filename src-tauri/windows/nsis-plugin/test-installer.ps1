@@ -194,6 +194,17 @@ with sqlite3.connect(os.environ['KAIROS_TEST_DATABASE']) as db:
     Set-Content -LiteralPath $language -Value '"zh-CN"' -Encoding ascii
     $languageHash = (Get-FileHash -LiteralPath $language).Hash
 
+    # A separately running historical app is not the updater process. The
+    # installer must leave that instance alive and request a tray Exit.
+    $running = Start-Process $candidate -ArgumentList "/S /UPDATE /D=$install" -WindowStyle Hidden -PassThru
+    if (-not $running.WaitForExit(30000) -or $running.ExitCode -ne 3 -or $old.HasExited -or
+        (Get-FileHash -LiteralPath $exe).Hash -ne (Get-FileHash -LiteralPath $oldBinary).Hash) {
+        throw 'A running historical Kairos instance did not block installation safely'
+    }
+    Write-Output 'PASS: running historical app blocks NSIS without forcing the app to exit'
+    # Dispose only the test-owned process before invoking the signed independent updater fixture.
+    Stop-Process -InputObject $old
+    if (-not $old.WaitForExit(15000)) { throw 'Could not close the test-owned previous app' }
     $before = @(Get-ChildItem -LiteralPath (Join-Path $appData 'backups') -File -ErrorAction SilentlyContinue |
         Select-Object -ExpandProperty Name)
     $env:KAIROS_TEST_UPDATER_ARTIFACT = $candidate
@@ -201,7 +212,6 @@ with sqlite3.connect(os.environ['KAIROS_TEST_DATABASE']) as db:
     $env:KAIROS_TEST_UPDATER_INSTALL_DIR = $install
     & cargo test --manifest-path (Join-Path $repo 'src-tauri/Cargo.toml') --locked updates::native_tests::applies_windows_updater_to_hosted_fixture -- --exact --ignored
     if ($LASTEXITCODE -ne 0) { throw 'Tauri could not hand off the signed update to NSIS' }
-    if (-not $old.WaitForExit(30000)) { throw 'The installer did not close the running previous app' }
     # The updater starts NSIS asynchronously. Opening kairos.exe for hashing while
     # NSIS is still writing the executable can block the write on Windows.
     $deadline = (Get-Date).AddSeconds(90)
@@ -271,11 +281,13 @@ for name in ('KAIROS_TEST_DATABASE', 'KAIROS_TEST_SNAPSHOT'):
 '@ | python -
     if ($LASTEXITCODE -ne 0) { throw 'Upgrade safety snapshot or task integrity check failed' }
     if ((Get-FileHash -LiteralPath $language).Hash -ne $languageHash) { throw 'The upgrade changed the language preference' }
-    Write-Output 'PASS: Tauri applied a signed NSIS update to the running preview; safety snapshot and fixture data verified'
+    Write-Output 'PASS: Tauri applied a signed NSIS update after the previous app exited; safety snapshot and fixture data verified'
 } finally {
     if (-not $old.HasExited) { Stop-Process -InputObject $old }
 }
 
+& (Join-Path $PSScriptRoot 'test-nsis-low-write.ps1') -Scratch $scratch
+& (Join-Path $PSScriptRoot 'test-install-write.ps1') -Candidate $candidate -Install $install -OldBinary $oldBinary -Expected $expected -Scratch $scratch
 & (Join-Path $PSScriptRoot 'test-upgrade-logs.ps1') -Candidate $candidate -Install $install -OldBinary $oldBinary -Expected $expected -Scratch $scratch
 $databaseHash = (Get-FileHash -LiteralPath $database).Hash
 Invoke-Setup $uninstall '/S'

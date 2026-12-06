@@ -144,6 +144,8 @@ Invoke-Setup $preview "/S /D=$install"
 if ((Get-FileHash -LiteralPath $exe).Hash -ne '8A6D44FEAB9DAF54D3328866E1B9BE52A4217C981810A954506467FE78293D4C') {
     throw 'Unexpected installed preview application'
 }
+$oldBinary = Join-Path $scratch 'preview-verified.exe'
+Copy-Item -LiteralPath $exe -Destination $oldBinary
 # Fail before copying any files when the backup utility cannot read the source.
 # This is the disposable hosted profile checked above, and the old app has not started.
 $logDir = Join-Path $env:LOCALAPPDATA 'app.kairos.desktop/installer-logs'
@@ -188,6 +190,9 @@ with sqlite3.connect(os.environ['KAIROS_TEST_DATABASE']) as db:
     db.executescript(pathlib.Path(os.environ["KAIROS_TEST_UPDATER_SQL"]).read_text(encoding="utf-8"))
 '@ | python -
     if ($LASTEXITCODE -ne 0 -or $old.HasExited) { throw 'The old app is not running with a seeded disposable database' }
+    $language = Join-Path $appData 'language.json'
+    Set-Content -LiteralPath $language -Value '"zh-CN"' -Encoding ascii
+    $languageHash = (Get-FileHash -LiteralPath $language).Hash
 
     $before = @(Get-ChildItem -LiteralPath (Join-Path $appData 'backups') -File -ErrorAction SilentlyContinue |
         Select-Object -ExpandProperty Name)
@@ -259,20 +264,24 @@ for name in ('KAIROS_TEST_DATABASE', 'KAIROS_TEST_SNAPSHOT'):
             "select completed_at from task_completions where task_id='updater-task'": ('2026-01-01T12:00:00Z',),
             "select overrides, rules from task_alert_preferences where task_id='updater-task'": (1, '[]'),
             "select value from app_settings where key='updater-fixture'": ('keep',),
+            "select value from app_settings where key='daily-greeting'": ('{"date":"2026-01-01","text":"中文 Kairos QA"}',),
         }
         for query, values in expected.items():
             assert db.execute(query).fetchone() == values, (name, query)
 '@ | python -
     if ($LASTEXITCODE -ne 0) { throw 'Upgrade safety snapshot or task integrity check failed' }
+    if ((Get-FileHash -LiteralPath $language).Hash -ne $languageHash) { throw 'The upgrade changed the language preference' }
     Write-Output 'PASS: Tauri applied a signed NSIS update to the running preview; safety snapshot and fixture data verified'
 } finally {
     if (-not $old.HasExited) { Stop-Process -InputObject $old }
 }
 
+& (Join-Path $PSScriptRoot 'test-upgrade-logs.ps1') -Candidate $candidate -Install $install -OldBinary $oldBinary -Expected $expected -Scratch $scratch
 $databaseHash = (Get-FileHash -LiteralPath $database).Hash
 Invoke-Setup $uninstall '/S'
 Assert-Uninstalled $exe
-if ((Test-Path -LiteralPath $installedNotices) -or (Get-FileHash -LiteralPath $database).Hash -ne $databaseHash) {
+if ((Test-Path -LiteralPath $installedNotices) -or (Get-FileHash -LiteralPath $database).Hash -ne $databaseHash -or
+    (Get-FileHash -LiteralPath $language).Hash -ne $languageHash) {
     throw 'Candidate uninstall did not remove the plugin notices and preserve the isolated database'
 }
 Write-Output 'PASS: candidate uninstalled with byte-identical user database'

@@ -73,6 +73,8 @@ Both desktop platforms share this source tree. The downloads below are prereleas
 2. Use **More → Categories** to manage categories, **More → Statistics** to review activity, and **Reminders** to review or snooze alerts. Set a greeting that lasts until local midnight in **Settings → Appearance**.
 3. Use **Settings → Data and backups** to export or restore a snapshot. **Merge** preserves local edits and adds missing tasks. **Replace** creates a safety backup before restoring the selected snapshot. Kairos keeps up to 30 daily automatic backups. Import a standalone SQLite backup exported by Kairos. Databases with WAL, SHM, or journal sidecars must be exported as a standalone backup first.
 
+On Windows, if the installer cannot write to the configured backup folder, it can save a verified upgrade snapshot in a persistent folder under your Windows profile. Open the path reported by the installer or its log, then select the `Kairos-*.sqlite3` file in **Settings → Data and backups → Restore**. The temporary installer log and the snapshot are separate files. [Windows upgrade backup locations](docs/auto-updater/RELEASE_GUIDE.md#windows-upgrade-backups)
+
 <details>
 <summary>Desktop controls and shortcuts</summary>
 

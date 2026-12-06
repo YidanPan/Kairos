@@ -30,6 +30,8 @@ LangString KairosHelperFailed 1033 "Run the backup helper and read its diagnosti
 LangString KairosHelperFailed 2052 "运行备份程序并读取诊断结果"
 LangString KairosFallbackNotice 1033 "Kairos used the Windows temporary folder for its upgrade backup log:$\r$\n$KairosBackupLog"
 LangString KairosFallbackNotice 2052 "Kairos 已将升级备份日志保存到 Windows 临时目录：$\r$\n$KairosBackupLog"
+LangString KairosSnapshotFallbackNotice 1033 "Kairos saved the verified upgrade backup in a persistent fallback location:$\r$\n$KairosBackupPath"
+LangString KairosSnapshotFallbackNotice 2052 "Kairos 已将校验通过的升级备份保存在备用持久位置：$\r$\n$KairosBackupPath"
 
 !macro KAIROS_DEFINE_BACKUP_FUNCTION
 Function KairosBackupBeforeInstall
@@ -90,6 +92,7 @@ Function KairosBackupBeforeInstall
       FileReadByte $0 $1
       FileClose $0
       IfErrors backup_failed
+      DetailPrint "Final snapshot path: $KairosBackupPath"
       StrCpy $KairosHasData "1"
       Goto backup_verified
     ${Case} "10"
@@ -125,6 +128,10 @@ Function KairosBackupBeforeInstall
 
   backup_verified:
     StrCpy $KairosBackupVerified "1"
+    ${If} $KairosBackupDetail == "Verified persistent fallback snapshot."
+    ${AndIf} $PassiveMode != 1
+      MessageBox MB_OK|MB_ICONINFORMATION "$(KairosSnapshotFallbackNotice)" /SD IDOK
+    ${EndIf}
     ${If} $KairosFallbackLog == "Fallback log directory: selected"
     ${AndIf} $PassiveMode != 1
       MessageBox MB_OK|MB_ICONINFORMATION "$(KairosFallbackNotice)" /SD IDOK

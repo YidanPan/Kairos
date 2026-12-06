@@ -281,13 +281,19 @@ fn run_backup(data: &Path, local: &Path, temp: &Path, reply: &mut Reply) -> i32 
             log_error = writeln!(log, "[{}] {}", chrono::Utc::now().to_rfc3339(), message).err();
         }
     };
-    let result = match backup::before_update(data, &mut record) {
-        Ok(Some(path)) => {
-            record(format_args!("PASS: verified and saved {}", path.display()));
-            reply.backup = Some(path);
-            reply.result =
+    let result = match backup::before_update(data, temp, &mut record) {
+        Ok(Some(snapshot)) => {
+            record(format_args!(
+                "PASS: verified and saved {}",
+                snapshot.path.display()
+            ));
+            reply.backup = Some(snapshot.path);
+            reply.result = if snapshot.emergency {
+                "Verified persistent fallback snapshot."
+            } else {
                 "Saved and reopened SQLite snapshot; integrity_check and foreign_key_check passed."
-                    .into();
+            }
+            .into();
             0
         }
         Ok(None) => {

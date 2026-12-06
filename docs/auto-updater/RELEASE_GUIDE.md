@@ -12,3 +12,14 @@ From the tagged checkout with Minisign installed, run `node scripts/release.mjs 
 If the workflow leaves an incomplete draft, keep it private. Inspect the logs, fix the cause and remove the incomplete draft before rerunning that tag's workflow. Keep its tag and any public release intact. Versioned GitHub URLs stay tied to their exact assets after publication.
 
 The workflow verifies the ad-hoc arm64 App in the DMG and update archive before uploading artifacts. It adds a bilingual distribution notice to the draft. Windows NSIS has no Authenticode publisher signature. macOS uses ad-hoc signing and has no Developer ID signature or Apple notarization. Use the [installation guide](INSTALLATION.md) to check SmartScreen and Gatekeeper on actual desktops before public distribution.
+
+## Windows upgrade backups
+
+The Windows installer first tries the configured backup directory. If no directory was configured, it tries `%APPDATA%\app.kairos.desktop\backups`. When this location is unusable, it tries `Kairos Upgrade Backups` under the current user's LocalAppData and then LocalAppDataLow. In the default Windows profile these paths are:
+
+- `%LOCALAPPDATA%\Kairos Upgrade Backups`
+- `%USERPROFILE%\AppData\LocalLow\Kairos Upgrade Backups`
+
+Each candidate must pass a write, flush, reopen, read, and delete probe. The selected directory holds a complete SQLite snapshot that remains on disk across app and Windows restarts. The installer leaves the original backup preference unchanged. The installer details and log show the **Final snapshot path**. The log itself can be in the Windows temporary directory. If the installer cannot create and verify a persistent snapshot, it stops before replacing the application.
+
+To recover the snapshot, find the reported `Kairos-*.sqlite3` file, open **Settings → Data and backups → Restore** in Kairos, and select the file. Review the preview before choosing **Merge** or **Replace**.

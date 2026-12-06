@@ -20,6 +20,8 @@ use crate::{integration, reminders, storage};
 mod restore;
 #[cfg(test)]
 mod tests;
+#[cfg(windows)]
+mod upgrade_destination;
 
 type Result<T> = std::result::Result<T, String>;
 
@@ -180,7 +182,11 @@ fn check_integrity_with(db: &Connection, pragma: &str) -> Result<()> {
 }
 
 fn snapshot(source: &Connection, dest: &Path, overwrite: bool) -> Result<()> {
-    write_snapshot(source, dest, overwrite, false).map_err(|failure| failure.to_string())
+    let parent = dest.parent().ok_or("Choose a backup file location.")?;
+    fs::create_dir_all(parent).map_err(|reason| format!("Create backup directory: {reason}"))?;
+    let pending = NamedTempFile::new_in(parent)
+        .map_err(|reason| format!("Create temporary backup file: {reason}"))?;
+    write_snapshot(source, pending, dest, overwrite, false).map_err(|failure| failure.to_string())
 }
 
 #[derive(Debug)]
@@ -207,19 +213,13 @@ impl std::fmt::Display for BackupFailure {
 
 fn write_snapshot(
     source: &Connection,
+    pending: NamedTempFile,
     dest: &Path,
     overwrite: bool,
     full_check: bool,
 ) -> std::result::Result<(), BackupFailure> {
     use BackupStage::{Integrity, Save, SqliteBackup};
 
-    let parent = dest
-        .parent()
-        .ok_or_else(|| BackupFailure(Save, "Choose a backup file location.".into()))?;
-    fs::create_dir_all(parent)
-        .map_err(|reason| BackupFailure(Save, format!("Create backup directory: {reason}")))?;
-    let pending = NamedTempFile::new_in(parent)
-        .map_err(|reason| BackupFailure(Save, format!("Create temporary backup file: {reason}")))?;
     {
         let mut copy = Connection::open(pending.path()).map_err(|reason| {
             BackupFailure(Save, format!("Open temporary backup database: {reason}"))
@@ -265,14 +265,25 @@ fn write_snapshot(
     pending
         .as_file()
         .sync_all()
-        .map_err(|reason| BackupFailure(Save, format!("Flush backup file: {reason}")))?;
+        .map_err(|reason| save_error("Flush backup file", reason))?;
     if overwrite {
         pending.persist(dest)
     } else {
         pending.persist_noclobber(dest)
     }
-    .map_err(|reason| BackupFailure(Save, format!("Publish verified backup: {reason}")))?;
+    .map_err(|reason| save_error("Atomically publish verified backup", reason.error))?;
     Ok(())
+}
+
+fn save_error(stage: &str, reason: io::Error) -> BackupFailure {
+    #[cfg(windows)]
+    if let Some(code) = reason.raw_os_error() {
+        return BackupFailure(
+            BackupStage::Save,
+            format!("{stage}: {reason} [Win32 {code}]"),
+        );
+    }
+    BackupFailure(BackupStage::Save, format!("{stage}: {reason}"))
 }
 
 fn create_in_folder(data: &Path, folder: &Path) -> Result<PathBuf> {
@@ -337,10 +348,17 @@ pub fn start(app: &AppHandle) {
 }
 
 #[cfg(windows)]
+pub(crate) struct UpgradeSnapshot {
+    pub(crate) path: PathBuf,
+    pub(crate) emergency: bool,
+}
+
+#[cfg(windows)]
 pub fn before_update(
     data: &Path,
+    installer_temp: &Path,
     mut log: impl FnMut(std::fmt::Arguments<'_>),
-) -> std::result::Result<Option<PathBuf>, BackupFailure> {
+) -> std::result::Result<Option<UpgradeSnapshot>, BackupFailure> {
     use BackupStage::{DatabaseOpen, Integrity, Save};
 
     let _lock = BACKUP_LOCK
@@ -413,21 +431,26 @@ pub fn before_update(
                 format!("Read backup folder preference: {reason}"),
             )
         })?;
-        let folder = backup_folder(data, directory.as_deref());
-        if !folder.is_absolute() {
-            return Err(BackupFailure(
-                Save,
-                "The configured backup folder is not an absolute Windows path.".into(),
-            ));
-        }
-        let destination = folder.join(backup_name());
-        log(format_args!("Destination: {}", destination.display()));
-        write_snapshot(&db, &destination, false, true)?;
+        let primary = backup_folder(data, directory.as_deref());
+        let selected = upgrade_destination::select(primary, installer_temp, &mut log)?;
+        let destination = selected.folder.join(backup_name());
+        log(format_args!(
+            "Selected backup destination: {}",
+            destination.display()
+        ));
+        write_snapshot(&db, selected.file, &destination, false, true)?;
         let reopened = read_only(&destination)
             .map_err(|reason| BackupFailure(Integrity, format!("Reopen saved backup: {reason}")))?;
         check_integrity_with(&reopened, "PRAGMA integrity_check")
             .map_err(|reason| BackupFailure(Integrity, format!("Verify saved backup: {reason}")))?;
-        Ok(Some(destination))
+        log(format_args!(
+            "Final snapshot path: {}",
+            destination.display()
+        ));
+        Ok(Some(UpgradeSnapshot {
+            path: destination,
+            emergency: selected.emergency,
+        }))
     })()
 }
 

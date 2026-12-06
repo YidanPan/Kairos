@@ -73,6 +73,8 @@
 2. 通过 **More → Categories** 管理分类，通过 **More → Statistics** 查看完成情况，或在 **Reminders** 中查看提醒、选择稍后提醒。可在 **Settings → Appearance** 设置问候语，问候语在本地时间午夜恢复默认。
 3. 在 **Settings → Data and backups** 导出或恢复快照。**Merge（合并）** 保留本机修改，并补回缺少的任务。**Replace（替换）** 会先备份当前数据，再恢复所选快照。Kairos 保留最多 30 份每日自动备份。导入时请选择 Kairos 导出的独立 SQLite 备份，带 WAL、SHM 或回滚日志的数据库需要先导出为独立备份。
 
+在 Windows 上，如果安装器无法写入设定的备份目录，会尝试在当前用户的持久目录保存已校验的升级快照。按安装器或日志中显示的路径找到 `Kairos-*.sqlite3`，即可在 **设置 → 数据与备份 → 恢复** 中选用。临时安装日志和数据库快照是两个独立的文件。 [Windows 升级备份位置](docs/auto-updater/RELEASE_GUIDE.md#windows-upgrade-backups)
+
 <details>
 <summary>桌面操作与快捷键</summary>
 

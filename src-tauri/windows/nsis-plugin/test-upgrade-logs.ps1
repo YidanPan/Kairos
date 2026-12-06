@@ -214,33 +214,32 @@ Invoke-Case 'repeat after previous failures' 0 $primary 'PASS: verified and save
 
 # Label only the disposable files and directories. Windows launches an image with
 # a lower integrity label under that label without changing the owner's SID.
+Write-Output 'Preparing the real Low-integrity helper test'
 $lowHelper = Join-Path $logs 'low-backup-helper.exe'
-$lowWhoami = Join-Path $logs 'low-whoami.exe'
 $lowLogRoot = Join-Path $env:TEMP ('kairos-low-profile-' + [Guid]::NewGuid())
 Copy-Item -LiteralPath $helper -Destination $lowHelper
-Copy-Item -LiteralPath (Join-Path $env:SystemRoot 'System32/whoami.exe') -Destination $lowWhoami
 New-Item -ItemType Directory -Path $lowLogRoot | Out-Null
-foreach ($image in @($lowHelper, $lowWhoami)) {
-    & icacls.exe $image /setintegritylevel L | Out-Null
-    if ($LASTEXITCODE -ne 0) { throw "Unable to lower test image integrity: $image" }
+
+function Set-LowFixtureIntegrity([string]$target, [string]$label) {
+    $command = '"{0}" /setintegritylevel "{1}"' -f $target,$label
+    $acl = Start-Process (Join-Path $env:SystemRoot 'System32/icacls.exe') -ArgumentList $command -WindowStyle Hidden -PassThru
+    if (-not $acl.WaitForExit(15000)) { Stop-Process -InputObject $acl; throw "Integrity labeling timed out: $target" }
+    if ($acl.ExitCode -ne 0) { throw "Unable to set the Low integrity label: $target" }
 }
-foreach ($dir in @($lowLogRoot, $lowBackup)) {
-    & icacls.exe $dir /setintegritylevel '(OI)(CI)L' | Out-Null
-    if ($LASTEXITCODE -ne 0) { throw "Unable to label disposable test directory: $dir" }
-}
-if ((& $lowWhoami /groups | Out-String) -notmatch 'S-1-16-4096' -or
-    (& $lowWhoami /user | Out-String) -notmatch [regex]::Escape($sid)) {
-    throw 'The Low-integrity fixture does not run with the original account SID at Low'
-}
+Set-LowFixtureIntegrity $lowHelper L
+Set-LowFixtureIntegrity $lowLogRoot '(OI)(CI)L'
+Set-LowFixtureIntegrity $lowBackup '(OI)(CI)L'
+
 python -c 'import sqlite3,sys; db=sqlite3.connect(sys.argv[1]); assert db.execute("pragma journal_mode=delete").fetchone()==("delete",)' $database
 if ($LASTEXITCODE -ne 0) { throw 'Could not prepare a standalone Roaming fixture for the Low helper' }
 $sourceHash = (Get-FileHash -LiteralPath $database).Hash
 $response = Join-Path $lowLogRoot 'launch.result'
 $argsLine = '--backup-before-update "{0}" "{1}" "{2}" "{3}"' -f $data,$env:LOCALAPPDATA,$lowLogRoot,$response
-$process = Start-Process $lowHelper -ArgumentList $argsLine -WindowStyle Hidden -PassThru
-if (-not $process.WaitForExit(90000)) { Stop-Process -InputObject $process; throw 'Low helper timed out' }
+Write-Output 'Launching the backup helper with its token verified before execution'
+Add-Type -Path (Join-Path $PSScriptRoot 'low-backup-test-process.cs')
+$lowExit = [LowBackupTestProcess]::Run($lowHelper, $argsLine, $sid)
 $result = @(Get-Content -LiteralPath $response -Encoding Unicode)
-if ($process.ExitCode -ne 0 -or $result[3] -ne 'Verified persistent fallback snapshot.' -or
+if ($lowExit -ne 0 -or $result[3] -ne 'Verified persistent fallback snapshot.' -or
     (Split-Path -Parent $result[4]) -ine $lowBackup -or
     (Get-FileHash -LiteralPath $database).Hash -ne $sourceHash) {
     throw "Low helper did not verify a persistent snapshot in LocalAppDataLow: $($result -join ' | ')"

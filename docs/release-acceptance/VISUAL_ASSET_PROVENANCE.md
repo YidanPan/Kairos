@@ -4,7 +4,7 @@
 
 ## Current application icons
 
-The maintainer supplied and selected the charcoal, ivory serif K, and champagne-to-copper time marks as the official Kairos icon. The reference attachment has SHA-256 `02c72845b0632cf21abc7553577e6c616b04a50ac4ef3078d36a18a323a86e93`. The editable [SVG master](../../src-tauri/icons/kairos-icon.svg) reconstructs the approved design with drawn paths and strokes. The shipped icons contain no raster from the reference, font outlines, palette swatches, or external resources. The previous geometric K and green dot design remains in Git history at the PR #9 merge commit `a757a8e`.
+The maintainer supplied and selected the charcoal, ivory serif K, and champagne-to-copper time marks as the official Kairos icon. The reference attachment has SHA-256 `02c72845b0632cf21abc7553577e6c616b04a50ac4ef3078d36a18a323a86e93`. The editable [SVG master](../../src-tauri/icons/kairos-icon.svg) reconstructs the approved design with drawn paths and strokes. The shipped icons contain no raster from the reference, font outlines, palette swatches, or external resources. The previous geometric K with an amber dot remains in Git history.
 
 After `npm ci`, run `python scripts/generate-app-icons.py` with Python 3 and Pillow 11.3.0. The exporter renders the SVG with the locked Tauri CLI 2.12.6 and writes a comparison of both exports at 1024, 256, 128, 64, 32, and 16 px to `src-tauri/target/app-icon-preview.png`. The 16, 24, and 32 px variants use wider letter strokes and fewer, more widely spaced marks. The macOS exports use a transparent inset around the single rounded tile.
 
@@ -22,7 +22,7 @@ See the [previous and official app icons](../screenshots/app-icon-comparison.png
 
 ## Current README screenshots
 
-Captured from the actual Windows x64 Tauri/WebView2 application at the `3c99433b08a46ff96bb30ce3034a3a82443754d6` product-source baseline, with the new icon resources. The capture build changed the application identifier to `app.kairos.docs.capture` and redirected Tauri app directories to a fresh worktree staging folder. The product source and frontend behavior were used directly. Only synthetic tasks were seeded in the staging database. The executable used for capture had SHA-256 `516bbe2e63dde4c8539653dba7a34332a9b21b0fb99019143254ce7e4c5602c9`.
+Captured from the actual Windows x64 Tauri/WebView2 application at the `3c99433b08a46ff96bb30ce3034a3a82443754d6` product-source baseline, with the icon used at the time. The capture build changed the application identifier to `app.kairos.docs.capture` and redirected Tauri app directories to a fresh worktree staging folder. The product source and frontend behavior were used directly. Only synthetic tasks were seeded in the staging database. The executable used for capture had SHA-256 `516bbe2e63dde4c8539653dba7a34332a9b21b0fb99019143254ce7e4c5602c9`.
 
 The screenshots contain Kairos project UI and synthetic task data, and are included under [the project's MIT license](../../LICENSE). Settings shows a capture of the upper part of the actual window.
 

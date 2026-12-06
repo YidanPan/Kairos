@@ -52,7 +52,17 @@ if (-not ('LowBackupTestProcess' -as [type])) {
     Add-Type -Path (Join-Path $PSScriptRoot 'low-backup-test-process.cs')
 }
 $sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
-if ([LowBackupTestProcess]::Run($exe, '', $sid) -ne 0) { throw 'Low NSIS file-open probe failed' }
+$previousTemp = $env:TEMP
+$previousTmp = $env:TMP
+try {
+    # The NSIS System plug-in must extract to a directory this Low process can write.
+    $env:TEMP = $logs
+    $env:TMP = $logs
+    if ([LowBackupTestProcess]::Run($exe, '', $sid) -ne 0) { throw 'Low NSIS file-open probe failed' }
+} finally {
+    $env:TEMP = $previousTemp
+    $env:TMP = $previousTmp
+}
 $evidence = Get-Content -LiteralPath $result
 if ($evidence.Count -ne 2 -or $evidence[0] -notmatch 'kairos\.exe Win32 5$' -or
     $evidence[1] -notmatch 'Cargo\.lock Win32 5$' -or

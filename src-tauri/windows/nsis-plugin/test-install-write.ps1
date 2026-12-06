@@ -161,8 +161,12 @@ try {
     Invoke-Case 'resource-read-only' 3 'Cargo\.lock: target has the read-only attribute' $standard
 } finally { & attrib.exe -R $notice }
 
-$lowTemp = Join-Path $results 'low-temp'
-$lowInstaller = Join-Path $results 'candidate-low.exe'
+# A standard QA user may have only Modify access in the public results folder.
+# Use its private LocalAppData so setting labels on these fixtures also works there.
+$lowScratch = Join-Path $env:LOCALAPPDATA ('kairos-install-low-' + [Guid]::NewGuid())
+New-Item -ItemType Directory -Path $lowScratch | Out-Null
+$lowTemp = Join-Path $lowScratch 'temp'
+$lowInstaller = Join-Path $lowScratch 'candidate-low.exe'
 $script:lowLogs = Join-Path $lowTemp 'Kairos/install-target-logs'
 New-Item -ItemType Directory -Path $lowTemp | Out-Null
 Copy-Item -LiteralPath $Candidate -Destination $lowInstaller

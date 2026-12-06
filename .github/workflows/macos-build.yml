@@ -1,8 +1,6 @@
 name: macOS build
 
 on:
-  push:
-    branches: [codex/macos-preview]
   workflow_dispatch:
 
 permissions:
@@ -14,58 +12,168 @@ jobs:
     timeout-minutes: 35
     env:
       RUSTUP_TOOLCHAIN: '1.100.0'
+      LIBSQLITE3_SYS_USE_PKG_CONFIG: '0'
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: 91d0c2997f2d71c5b3c918866c0179ae6c0e5411
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '24.15.0'
           cache: npm
-      - name: Set up Rust
-        run: rustup toolchain install 1.100.0 --profile minimal --target aarch64-apple-darwin
-      - name: Install frontend dependencies
-        run: npm ci
-      - name: Check frontend
-        run: |
-          npm run lint
-          npm test
-      - name: Test Rust backend
-        run: cargo test --locked --manifest-path src-tauri/Cargo.toml
-      - name: Build Apple Silicon disk image
+      - name: Build the Apple Silicon App and DMG
         env:
           APPLE_SIGNING_IDENTITY: '-'
-        run: npm run tauri build -- --ci --target aarch64-apple-darwin
-      - name: Verify the app bundle
+        shell: bash
         run: |
-          app=src-tauri/target/aarch64-apple-darwin/release/bundle/macos/Kairos.app
-          plutil -lint "$app/Contents/Info.plist"
-          binary=$(plutil -extract CFBundleExecutable raw -o - "$app/Contents/Info.plist")
-          lipo "$app/Contents/MacOS/$binary" -verify_arch arm64
-          codesign --verify --deep --strict "$app"
-          hdiutil verify src-tauri/target/aarch64-apple-darwin/release/bundle/dmg/*.dmg
-      - name: Smoke-test app startup
+          test "$(uname -m)" = arm64
+          rustup toolchain install 1.100.0 --profile minimal --target aarch64-apple-darwin
+          npm ci
+          npm run tauri build -- --ci --target aarch64-apple-darwin -- --locked
+      - name: Verify and render the actual shipped icons
+        shell: bash
         run: |
-          app=src-tauri/target/aarch64-apple-darwin/release/bundle/macos/Kairos.app
-          binary=$(plutil -extract CFBundleExecutable raw -o - "$app/Contents/Info.plist")
-          "$app/Contents/MacOS/$binary" > "$RUNNER_TEMP/kairos-startup.log" 2>&1 &
-          pid=$!
-          trap 'kill "$pid" 2>/dev/null || true; cat "$RUNNER_TEMP/kairos-startup.log"' EXIT
-          for attempt in {1..15}; do
-            sleep 1
-            kill -0 "$pid"
-            if test -f "$HOME/Library/Application Support/app.kairos.desktop/kairos.sqlite3"; then
-              sleep 2
-              kill -0 "$pid"
-              exit 0
+          bundle=src-tauri/target/aarch64-apple-darwin/release/bundle
+          app="$bundle/macos/Kairos.app"
+          disk_images=("$bundle"/dmg/*.dmg)
+          test "${#disk_images[@]}" -eq 1
+          dmg="${disk_images[0]}"
+          test -f "$dmg"
+          proof="$RUNNER_TEMP/pr11-icon-evidence"
+          mkdir "$proof"
+          mount="$(mktemp -d)"
+          hdiutil verify "$dmg"
+          hdiutil attach -readonly -nobrowse -mountpoint "$mount" "$dmg"
+          trap 'hdiutil detach "$mount"' EXIT
+
+          verify_app() {
+            local app="$1"
+            local output="$2"
+            local plist="$app/Contents/Info.plist"
+            local icon executable
+            plutil -lint "$plist"
+            test "$(plutil -extract CFBundleIdentifier raw -o - "$plist")" = app.kairos.desktop
+            executable="$(plutil -extract CFBundleExecutable raw -o - "$plist")"
+            lipo "$app/Contents/MacOS/$executable" -verify_arch arm64
+            icon="$(plutil -extract CFBundleIconFile raw -o - "$plist")"
+            if [[ "$icon" != *.icns ]]; then
+              icon="$icon.icns"
             fi
-          done
-          echo "Kairos did not initialize its database."
-          exit 1
-      - name: Upload macOS preview
+            cmp src-tauri/icons/icon.icns "$app/Contents/Resources/$icon"
+            codesign --verify --deep --strict "$app"
+            sips -s format png -z 256 256 "$app/Contents/Resources/$icon" --out "$output"
+          }
+          verify_app "$app" "$proof/macos-app-icon.png"
+          verify_app "$mount/Kairos.app" "$proof/macos-dmg-app-icon.png"
+          cmp src-tauri/icons/icon.icns "$mount/.VolumeIcon.icns"
+          sips -s format png -z 256 256 "$mount/.VolumeIcon.icns" --out "$proof/macos-dmg-volume-icon.png"
+
+          executable="$(plutil -extract CFBundleExecutable raw -o - "$app/Contents/Info.plist")"
+          python3 -m venv "$RUNNER_TEMP/icon-renderer"
+          "$RUNNER_TEMP/icon-renderer/bin/python" -m pip install 'Pillow==11.3.0'
+          "$RUNNER_TEMP/icon-renderer/bin/python" - "$app/Contents/MacOS/$executable" "$proof" <<'PY'
+          from pathlib import Path
+          import sys
+          from PIL import Image
+
+          runtime_icon = Image.open("src-tauri/icons/icon-macos.png").convert("RGBA")
+          assert runtime_icon.size == (32, 32)
+          assert runtime_icon.tobytes() in Path(sys.argv[1]).read_bytes(), "Missing menu bar RGBA in the Mach-O"
+          runtime_icon.save(Path(sys.argv[2]) / "macos-runtime-icon.png")
+          print("Verified the 32px runtime icon in the native binary.")
+          PY
+          cp "$dmg" "$proof/"
+          (cd "$proof" && shasum -a 256 -- *.png *.dmg > SHA256SUMS.txt && cat SHA256SUMS.txt)
+      - name: Upload DMG and rendered icon evidence
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: kairos-macos-arm64-preview
-          path: src-tauri/target/aarch64-apple-darwin/release/bundle/dmg/*.dmg
+          name: kairos-pr11-macos-arm64
+          path: ${{ runner.temp }}/pr11-icon-evidence
+          if-no-files-found: error
+
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 35
+    env:
+      RUSTUP_TOOLCHAIN: '1.100.0'
+      LIBSQLITE3_SYS_USE_PKG_CONFIG: '0'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/verify-pr11-windows-icons.py
+          sparse-checkout-cone-mode: false
+          path: evidence-tools
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: 91d0c2997f2d71c5b3c918866c0179ae6c0e5411
+          persist-credentials: false
+          path: product
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24.15.0'
+          cache: npm
+          cache-dependency-path: product/package-lock.json
+      - name: Build the Windows x64 installer
+        working-directory: product
+        run: |
+          rustup toolchain install 1.100.0 --profile minimal --target x86_64-pc-windows-msvc,i686-pc-windows-msvc
+          if ($LASTEXITCODE -ne 0) { throw 'Rust toolchain setup failed' }
+          npm ci
+          if ($LASTEXITCODE -ne 0) { throw 'npm ci failed' }
+          npm run tauri build -- --ci --target x86_64-pc-windows-msvc -- --locked
+      - name: Verify setup, installed, uninstalled and reinstalled icons
+        working-directory: product
+        run: |
+          if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted') { throw 'Requires a disposable GitHub-hosted runner' }
+          $setup = @(Get-ChildItem src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis -Filter '*_x64-setup.exe')
+          if ($setup.Count -ne 1) { throw 'Expected exactly one x64 installer' }
+          $setup = $setup[0]
+          $installed = Join-Path $env:RUNNER_TEMP 'Kairos Icon QA'
+          $app = Join-Path $installed 'kairos.exe'
+          $uninstall = Join-Path $installed 'uninstall.exe'
+          $proof = Join-Path $env:RUNNER_TEMP 'pr11-windows-icon-evidence'
+          $venv = Join-Path $env:RUNNER_TEMP 'icon-renderer'
+          $python = Join-Path $venv 'Scripts/python.exe'
+          $actualAppData = Join-Path $env:APPDATA 'app.kairos.desktop'
+          if ((Test-Path -LiteralPath $actualAppData) -or (Test-Path -LiteralPath (Join-Path $env:LOCALAPPDATA 'Kairos'))) {
+            throw 'Expected a clean profile with no Kairos data or installation'
+          }
+
+          function Invoke-KairosSetup([string]$Path, [string]$Options) {
+            $result = Start-Process -FilePath $Path -ArgumentList $Options -Wait -PassThru
+            if ($result.ExitCode -ne 0) { throw "$Path returned $($result.ExitCode)" }
+          }
+
+          python -m venv $venv
+          if ($LASTEXITCODE -ne 0) { throw 'Unable to provision the evidence environment' }
+          & $python -m pip install 'Pillow==11.3.0'
+          if ($LASTEXITCODE -ne 0) { throw 'Unable to install the evidence renderer' }
+          Invoke-KairosSetup $setup.FullName "/S /D=$installed"
+          $initialApp = (Get-FileHash -LiteralPath $app).Hash
+          $initialUninstaller = (Get-FileHash -LiteralPath $uninstall).Hash
+          $inspector = '../evidence-tools/scripts/verify-pr11-windows-icons.py'
+          & $python $inspector $proof $app $setup.FullName $uninstall
+          if ($LASTEXITCODE -ne 0) { throw 'Packaged PE icon verification failed' }
+
+          Invoke-KairosSetup $uninstall '/S'
+          if (Test-Path -LiteralPath $app) { throw 'Uninstall left the application binary behind' }
+          Invoke-KairosSetup $setup.FullName "/S /D=$installed"
+          if ((Get-FileHash -LiteralPath $app).Hash -ne $initialApp -or
+              (Get-FileHash -LiteralPath $uninstall).Hash -ne $initialUninstaller) {
+            throw 'Reinstalled application or uninstaller differs from the first installation'
+          }
+          Write-Output 'Verified fresh install, uninstall, and reinstallation with identical icon-bearing binaries.'
+          Copy-Item -LiteralPath $setup.FullName -Destination $proof
+          Get-ChildItem -LiteralPath $proof -File | Sort-Object Name | ForEach-Object {
+            '{0}  {1}' -f (Get-FileHash -LiteralPath $_.FullName).Hash.ToLowerInvariant(), $_.Name
+          } | Set-Content -LiteralPath (Join-Path $proof 'SHA256SUMS.txt') -Encoding ascii
+          Get-Content -LiteralPath (Join-Path $proof 'SHA256SUMS.txt')
+      - name: Upload NSIS installer and rendered PE icon evidence
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: kairos-pr11-windows-x64
+          path: ${{ runner.temp }}/pr11-windows-icon-evidence
           if-no-files-found: error

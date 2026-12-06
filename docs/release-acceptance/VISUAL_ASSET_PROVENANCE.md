@@ -4,9 +4,21 @@
 
 ## Current application icons
 
-The editable [Kairos vector source](../../src-tauri/icons/kairos-icon.svg) was drawn for this PR with geometric paths and a dot. It uses no imported images, fonts, or third-party design assets. The vector source and rendered project assets are included under [the project's MIT license](../../LICENSE).
+The maintainer supplied and selected the charcoal, ivory serif K, and champagne-to-copper time marks as the official Kairos icon. The reference attachment has SHA-256 `02c72845b0632cf21abc7553577e6c616b04a50ac4ef3078d36a18a323a86e93`. The editable [SVG master](../../src-tauri/icons/kairos-icon.svg) reconstructs the approved design with drawn paths and strokes. The shipped icons contain no raster from the reference, font outlines, palette swatches, or external resources. The previous geometric K and green dot design remains in Git history at the PR #9 merge commit `a757a8e`.
 
-Run `npm run tauri icon -- src-tauri/icons/kairos-icon.svg --output src-tauri/target/final-release-icons` with the locked Tauri CLI 2.12.6. The release uses the generated [Windows ICO](../../src-tauri/icons/icon.ico), [PNG](../../src-tauri/icons/icon.png), and [macOS ICNS](../../src-tauri/icons/icon.icns). Their maximum sizes are 256 × 256, 512 × 512, and 1024 × 1024 respectively. Both READMEs reference the current PNG.
+After `npm ci`, run `python scripts/generate-app-icons.py` with Python 3 and Pillow 11.3.0. The exporter renders the SVG with the locked Tauri CLI 2.12.6 and writes a comparison of both exports at 1024, 256, 128, 64, 32, and 16 px to `src-tauri/target/app-icon-preview.png`. The 16, 24, and 32 px variants use wider letter strokes and fewer, more widely spaced marks. The macOS exports use a transparent inset around the single rounded tile.
+
+| File | Use |
+| --- | --- |
+| [`icon.png`](../../src-tauri/icons/icon.png) | 1024 px master export used by both READMEs |
+| [`icon.ico`](../../src-tauri/icons/icon.ico) | Windows executable, installer, uninstaller, and the app's default window and tray icon |
+| [`icon.icns`](../../src-tauri/icons/icon.icns) | macOS App and DMG volume icon, with 1× and Retina representations up to 1024 px |
+| [`icon-macos.png`](../../src-tauri/icons/icon-macos.png) | 32 px macOS default window icon, also used by the menu bar |
+| [`32x32.png`](../../src-tauri/icons/32x32.png), [`128x128.png`](../../src-tauri/icons/128x128.png), [`128x128@2x.png`](../../src-tauri/icons/128x128@2x.png) | Tauri's standard desktop PNG sizes |
+
+The icon uses drawn paths with no bundled font or raster from the reference. The editable and generated app icon assets are included under [the project license](../../LICENSE).
+
+See the [previous and official app icons](../screenshots/app-icon-comparison.png) on light and dark backgrounds. The Windows window and tray use the default window icon, sourced from the same ICO as the installation assets. The macOS window and menu bar use the dedicated small PNG, while the App and disk image use the ICNS. Both READMEs already reference the refreshed 1024 px PNG.
 
 ## Current README screenshots
 

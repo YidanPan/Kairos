@@ -19,7 +19,7 @@
   },
   "bundle": {
     "targets": ["app", "dmg"],
-    "icon": ["icons/icon.png", "icons/icon.icns"],
+    "icon": ["icons/icon-macos.png", "icons/icon.icns"],
     "macOS": { "minimumSystemVersion": "12.0" }
   }
 }

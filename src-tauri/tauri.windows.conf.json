@@ -7,6 +7,8 @@
     "windows": {
       "nsis": {
         "template": "target/kairos-nsis/installer.nsi",
+        "installerIcon": "icons/icon.ico",
+        "uninstallerIcon": "icons/icon.ico",
         "languages": ["English", "SimpChinese"]
       }
     }

@@ -17,7 +17,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: 948720785475cf2528f0d005d6a2c6485fab2e41
+          ref: 311f38c010905dcd1acfb1a680614b7ac00cf62a
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -108,12 +108,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          sparse-checkout: scripts/verify-pr11-windows-icons.py
+          sparse-checkout: |
+            scripts/verify-pr11-windows-icons.py
+            scripts/verify-pr11-windows-upgrade.ps1
           sparse-checkout-cone-mode: false
           path: evidence-tools
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: 948720785475cf2528f0d005d6a2c6485fab2e41
+          ref: 311f38c010905dcd1acfb1a680614b7ac00cf62a
           persist-credentials: false
           path: product
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -171,6 +173,7 @@ jobs:
             throw 'Reinstalled application or uninstaller differs from the first installation'
           }
           Write-Output 'Verified fresh install, uninstall, and reinstallation with identical icon-bearing binaries.'
+          & ../evidence-tools/scripts/verify-pr11-windows-upgrade.ps1 -Installer $setup.FullName -Install $installed -Evidence $proof
           Copy-Item -LiteralPath $setup.FullName -Destination $proof
           git rev-parse HEAD | Set-Content -LiteralPath (Join-Path $proof 'BUILD_COMMIT.txt') -Encoding ascii
           Get-ChildItem -LiteralPath $proof -File | Sort-Object Name | ForEach-Object {

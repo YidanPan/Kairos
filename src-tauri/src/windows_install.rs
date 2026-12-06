@@ -421,7 +421,9 @@ fn install_payload(target: &Path, stage: &Path, exe: &Path, log: &mut File) -> R
         // Stage new files beside their destination so they inherit its directory ACL.
         let mut incoming = tempfile::Builder::new()
             .prefix(".kairos-new-")
-            .tempfile_in(destination.parent().unwrap())
+            .make_in(destination.parent().unwrap(), |path| {
+                File::options().write(true).create_new(true).open(path)
+            })
             .map_err(|error| win32_error("Create replacement sibling", &destination, &error))?;
         File::open(stage.join(path))
             .and_then(|mut input| io::copy(&mut input, &mut incoming))

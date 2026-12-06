@@ -23,6 +23,10 @@ gh secret list --env updater-release --repo YidanPan/Kairos
 
 Keep an encrypted offline copy of the private key and safeguard its password in a separate password manager. The local DPAPI file can only be decrypted by the Windows account and machine that created it. Use a separate offline recovery method for the password.
 
+## Verify configuration before release
+
+Use `gh secret list --env updater-release --repo YidanPan/Kairos` to confirm the two required names. GitHub applies the environment's deployment rules before jobs receive the secrets. The draft workflow checks that the actual signatures match the public key embedded in the tagged source.
+
 ## Generate or rotate a key
 
 From a checkout with the pinned Tauri CLI installed, run `npm run tauri signer generate -- --write-keys /absolute/private/path/kairos-updater.key` and use a password. Run key generation privately. The CLI can show key information. Keep the private key and password outside Git, environment files, build artifacts and log output. Replace the public key in app configuration only as part of an intentional key rotation.

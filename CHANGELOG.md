@@ -4,24 +4,44 @@ This file records notable changes to Kairos. It follows [Keep a Changelog 1.1.0]
 
 ## Unreleased
 
+## [1.0.0]
+
+Kairos 1.0.0 is the first stable release for Windows 11 x64 and Apple Silicon Macs.
+
+### Upgrade from a 1.0.0 preview
+
+Download and install the stable version manually once to enable in-app updates. Keep your existing app data and export a backup before upgrading if needed. After this upgrade, use **Settings → App Updates → Check for Updates** for newer stable versions.
+
+从 1.0.0 预览版升级时，请手动下载安装稳定版一次，并保留原有数据。如需备份，可先在设置中导出。升级后，可以在「设置 → 应用更新 → 检查更新」获取后续稳定版本。
+
+The Windows installer has no Authenticode publisher signature. The Apple Silicon App uses ad-hoc signing, with no Developer ID signature or Apple notarization. Verify downloads and follow the installation guide linked in the release.
+
 ### Added
 
-- Manual in-app update checks for Windows x64 and Apple Silicon, with signed downloads, install confirmation, and macOS restart controls.
-- A tag-triggered workflow for Windows and macOS draft releases with Ed25519 updater verification and explicit platform signing notices. Users upgrading from a 1.0.0 preview must manually install the first updater-enabled release.
+- One application for Windows 11 x64 and Apple Silicon Macs, with a shared local database format.
+- The official Kairos icon across the Windows application and NSIS installer and the macOS App and disk image.
+- Simplified Chinese and English, with a system default and a saved language preference. Native menus and reminder text follow the selected language.
+- Local task planning with categories, priorities, subtasks, scheduled dates, deadlines, recurring tasks, reminders, search and completion statistics.
+- Export and restore local backups. Restore supports Merge and Replace with a safety snapshot.
+- On-demand in-app update checks for Windows x64 and Apple Silicon. Downloaded update packages must pass Tauri Ed25519 signature and signed-version checks before installation.
+- macOS application and menu-bar controls, native reminders, global shortcuts and window modes. Windows includes system-tray controls, native reminders and global shortcuts.
+- A tag-triggered workflow for Windows and macOS draft releases, with signature verification, a shared updater feed and SHA-256 checksums.
 
-- Contributor documentation, a security policy, and GitHub issue and pull request templates.
-- Pull request and `main` CI for Ubuntu frontend checks and Windows x64 and Apple Silicon native tests and builds, plus weekly Dependabot rules for npm and Cargo.
+### Fixed
 
-### Changed
-
-- Integrated Windows and Apple Silicon in one source tree. Updated both READMEs while preserving the separately tagged preview downloads.
+- Windows upgrades verify a persistent database snapshot before replacing application files. The installer can use a fallback backup directory when the preferred location is unavailable.
+- Windows setup checks the launch context and target permissions before file replacement and stops safely if the app is still running or a destination is locked or unwritable.
 
 ### Security
 
-- Updated bundled SQLite to 3.54.1 and cookie to 0.18.3.
-- Isolated external SQLite backups before preview. Restore uses the checked snapshot and rejects files that require WAL or journal sidecars.
+- Updated bundled SQLite to 3.54.1 and `cookie` to 0.18.3.
+- Isolated external SQLite backups before preview. Restore uses the verified copy and rejects files that depend on WAL or journal sidecars.
+- Updated the ESLint transitive dependency `cross-spawn` for [GHSA-ghv9-86vm-4v8m](https://github.com/advisories/GHSA-ghv9-86vm-4v8m) and [GHSA-m6qr-m48x-3xhh](https://github.com/advisories/GHSA-m6qr-m48x-3xhh).
 
-- Updated `cross-spawn`, a transitive dependency of ESLint, to address [GHSA-ghv9-86vm-4v8m](https://github.com/advisories/GHSA-ghv9-86vm-4v8m) and [GHSA-m6qr-m48x-3xhh](https://github.com/advisories/GHSA-m6qr-m48x-3xhh).
+### Project infrastructure
+
+- Added contributor documentation, the security policy, and GitHub issue and pull request templates.
+- Added Ubuntu frontend CI and Windows x64 and Apple Silicon native CI, with weekly Dependabot updates for npm and Cargo.
 
 ## [1.0.0-macos-preview.1] - 2026-11-26
 

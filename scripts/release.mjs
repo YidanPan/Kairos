@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const repository = 'YidanPan/Kairos';
+const downloadUrl = (tag, name) => 'https://github.com/' + repository + '/releases/download/' + tag + '/' + name;
 const stableTag = /^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/u;
 const read = (path) => readFileSync(path, 'utf8');
 const hash = (path) => createHash('sha256').update(readFileSync(path)).digest('hex');
@@ -73,7 +74,7 @@ export function latestManifest({ version, notes, date, signatures }) {
     const signature = signatures[name]?.trim();
     if (!signature) throw new Error(`Missing signature for ${name}`);
     decodeMinisign(signature, 'signature');
-    return { signature, url: `https://github.com/${repository}/releases/download/v${version}/${name}` };
+    return { signature, url: downloadUrl('v' + version, name) };
   };
   return {
     version, notes, pub_date: new Date(date).toISOString(),
@@ -86,11 +87,15 @@ function versions() {
   const lock = JSON.parse(read(join(root, 'package-lock.json')));
   const config = JSON.parse(read(join(root, 'src-tauri/tauri.conf.json')));
   const cargo = read(join(root, 'src-tauri/Cargo.toml')).split(/^\[/mu)[1];
+  const cargoLock = read(join(root, 'src-tauri/Cargo.lock')).split(/^\[\[package\]\]\s*$/mu);
+  const kairosEntries = cargoLock.filter((section) => /^name = "kairos"\s*$/mu.test(section));
+  if (kairosEntries.length !== 1) throw new Error('Cargo.lock must contain exactly one kairos package');
   return {
     'package.json': manifest.version,
     'package-lock.json': lock.version,
     'package-lock.json root': lock.packages[''].version,
     'Cargo.toml': cargo.match(/^version = "([^"]+)"\s*$/mu)?.[1],
+    'Cargo.lock': kairosEntries[0].match(/^version = "([^"]+)"\s*$/mu)?.[1],
     'tauri.conf.json': config.version,
   };
 }
@@ -163,6 +168,37 @@ function ensureUnused(tag) {
   if (pages.flat().some((release) => release.tag_name === tag)) throw new Error(`A release already exists for ${tag}`);
 }
 
+export function verifyDraft(tag, output, files, draft) {
+  if (!draft?.draft || draft.tag_name !== tag || draft.prerelease || draft.assets?.length !== files.length) {
+    throw new Error('Unexpected draft release assets or state');
+  }
+  for (const file of files) {
+    const asset = draft.assets.find((item) => item.name === file);
+    const local = join(output, file);
+    if (asset?.state !== 'uploaded' || asset.size !== statSync(local).size) {
+      throw new Error('Draft upload is missing or incorrect for ' + file);
+    }
+    if (asset.digest !== 'sha256:' + hash(local)) throw new Error('GitHub asset digest does not match ' + file);
+  }
+
+  // GitHub can return an untagged URL for draft assets. The updater uses the
+  // final tagged URLs, which become public only after the draft is published.
+  const manifest = JSON.parse(read(join(output, 'latest.json')));
+  const version = tag.slice(1);
+  const names = artifactNames(version);
+  const platforms = { 'windows-x86_64': names.windows, 'darwin-aarch64': names.mac };
+  if (manifest.version !== version || Object.keys(manifest.platforms ?? {}).length !== Object.keys(platforms).length) {
+    throw new Error('Unexpected updater manifest version or platforms');
+  }
+  for (const [platform, file] of Object.entries(platforms)) {
+    const expectedUrl = downloadUrl(tag, file);
+    const entry = manifest.platforms[platform];
+    if (entry?.url !== expectedUrl || entry.signature !== read(join(output, file + '.sig')).trim()) {
+      throw new Error('Updater entry does not match the tagged asset for ' + platform);
+    }
+  }
+}
+
 function publishDraft(tag, output) {
   ensureUnused(tag);
   const version = tag.slice(1);
@@ -174,22 +210,7 @@ function publishDraft(tag, output) {
   ], { stdio: 'inherit' });
   const pages = JSON.parse(gh(['api', '--paginate', '--slurp', `repos/${repository}/releases?per_page=100`]));
   const draft = pages.flat().find((release) => release.tag_name === tag);
-  if (!draft?.draft || draft.assets.length !== files.length) throw new Error('Unexpected draft release assets or state');
-  const manifest = JSON.parse(read(join(output, 'latest.json')));
-  for (const file of files) {
-    const asset = draft.assets.find((item) => item.name === file);
-    const local = join(output, file);
-    const expectedUrl = `https://github.com/${repository}/releases/download/${tag}/${file}`;
-    if (asset?.state !== 'uploaded' || asset.size !== statSync(local).size || asset.browser_download_url !== expectedUrl) {
-      throw new Error(`Draft upload is missing or incorrect for ${file}`);
-    }
-    if (asset.digest !== 'sha256:' + hash(local)) throw new Error(`GitHub asset digest does not match ${file}`);
-    for (const platform of Object.values(manifest.platforms)) {
-      if (platform.url.endsWith('/' + file) && platform.url !== asset.browser_download_url) {
-        throw new Error(`Updater URL does not match the uploaded asset ${file}`);
-      }
-    }
-  }
+  verifyDraft(tag, output, files, draft);
   process.stdout.write('Verified draft release and uploaded asset digests\n');
 }
 

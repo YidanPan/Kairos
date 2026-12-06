@@ -61,11 +61,13 @@
 
 ## 下载
 
-两个桌面平台共用这套源码。下方的安装包来自各自链接的预发布标签。
+两个桌面平台共用这套源码。稳定版发布后可从 GitHub Releases 下载。以下链接保留了历史预览版。[GitHub Releases](https://github.com/YidanPan/Kairos/releases)
 
-**Windows 11 x64。** 下载并运行 `Kairos_1.0.0_x64-setup.exe`，安装后从开始菜单打开 Kairos。安装包未签名，可能触发 SmartScreen 提示。缺少 WebView2 时安装程序会联网下载。Windows ARM64 仍待验证。[Windows 预览版发布页](https://github.com/YidanPan/Kairos/releases/tag/v1.0.0-preview.1)
+**Windows 11 x64。** 下载并运行 `Kairos_1.0.0_x64-setup.exe`，安装后从开始菜单打开 Kairos。NSIS 安装包没有 Authenticode 发布者签名，可能触发 SmartScreen 提示。缺少 WebView2 时安装程序会联网下载。Windows ARM64 仍待验证。[Windows 预览版发布页](https://github.com/YidanPan/Kairos/releases/tag/v1.0.0-preview.1)
 
-**Apple Silicon · macOS 12 或更新版本。** 下载并打开 `Kairos_1.0.0_aarch64.dmg`，将 Kairos 拖入「应用程序」。预览包使用临时签名，尚未经过 Apple 公证。首次打开时 macOS 可能显示安全提示。[macOS 预览版发布页](https://github.com/YidanPan/Kairos/releases/tag/v1.0.0-macos-preview.1) · [macOS 预览使用指南](https://github.com/YidanPan/Kairos/blob/v1.0.0-macos-preview.1/docs/macos-preview.md)
+**Apple Silicon · macOS 12 或更新版本。** 下载并打开 `Kairos_1.0.0_aarch64.dmg`，将 Kairos 拖入「应用程序」。App 使用 Ad-hoc 签名，没有 Developer ID 签名，也未经 Apple 公证。首次打开时可能出现 Gatekeeper 提示。[macOS 预览版发布页](https://github.com/YidanPan/Kairos/releases/tag/v1.0.0-macos-preview.1) · [macOS 预览使用指南](https://github.com/YidanPan/Kairos/blob/v1.0.0-macos-preview.1/docs/macos-preview.md)
+
+打开安装包前请核对校验和。从 1.0.0 预览版升级时，需要手动安装一次首个支持应用内更新的稳定版。[安装校验与安全提示](docs/auto-updater/INSTALLATION.md)
 
 ## 快速上手
 

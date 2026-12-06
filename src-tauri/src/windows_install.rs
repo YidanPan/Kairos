@@ -372,7 +372,7 @@ fn collect_payload(root: &Path, relative: &Path, files: &mut Vec<PathBuf>) -> Re
 
 struct Replacement {
     target: PathBuf,
-    incoming: PathBuf,
+    incoming: tempfile::TempPath,
     original: PathBuf,
     had_original: bool,
     saved_original: bool,
@@ -418,25 +418,37 @@ fn install_payload(target: &Path, stage: &Path, exe: &Path, log: &mut File) -> R
             real_directory(&target.join(dir), true)?;
         }
         let had_original = check_existing(&destination, false)?;
-        // Prove the exact destination directory can create a sibling and remove it.
-        tempfile::Builder::new()
-            .prefix(".kairos-probe-")
+        // Stage new files beside their destination so they inherit its directory ACL.
+        let mut incoming = tempfile::Builder::new()
+            .prefix(".kairos-new-")
             .tempfile_in(destination.parent().unwrap())
-            .and_then(|file| file.close())
-            .map_err(|error| {
+            .map_err(|error| win32_error("Create replacement sibling", &destination, &error))?;
+        File::open(stage.join(path))
+            .and_then(|mut input| io::copy(&mut input, &mut incoming))
+            .and_then(|_| incoming.as_file().sync_all())
+            .map_err(|error| win32_error("Stage and flush replacement", &destination, &error))?;
+
+        if had_original {
+            let old = mandatory_label(&destination).map_err(|error| {
+                win32_error("Read mandatory integrity label", &destination, &error)
+            })?;
+            let new = mandatory_label(incoming.path()).map_err(|error| {
                 win32_error(
-                    "Create and delete destination write probe",
+                    "Read staged mandatory integrity label",
                     &destination,
                     &error,
                 )
             })?;
-        let incoming = temporary.path().join(format!("new-{index}"));
-        fs::copy(stage.join(path), &incoming)
-            .and_then(|_| File::options().write(true).open(&incoming)?.sync_all())
-            .map_err(|error| win32_error("Stage and flush replacement", &destination, &error))?;
+            if old != new {
+                return Err(format!(
+                    "Replace {}: the mandatory integrity label differs from the destination directory's inherited label [Win32 5]",
+                    destination.display()
+                ));
+            }
+        }
         files.push(Replacement {
             target: destination,
-            incoming,
+            incoming: incoming.into_temp_path(),
             original: temporary.path().join(format!("old-{index}")),
             had_original,
             saved_original: false,
@@ -477,15 +489,21 @@ fn commit_replacements(
     let moved = (|| -> Result<(), String> {
         for file in &mut files {
             if file.had_original {
-                fs::rename(&file.target, &file.original).map_err(|error| {
-                    win32_error("Move original into rollback staging", &file.target, &error)
+                // ReplaceFile keeps the destination DACL. Preserve the backup
+                // even on 1177, where Windows has already moved the original.
+                let result = replace_preserving_acl(&file.target, &file.incoming, &file.original);
+                file.saved_original = result.is_ok()
+                    || matches!(
+                        result.as_ref().err().and_then(io::Error::raw_os_error),
+                        Some(1177)
+                    );
+                result
+                    .map_err(|error| win32_error("Replace existing file", &file.target, &error))?;
+            } else {
+                move_without_replacing(&file.incoming, &file.target).map_err(|error| {
+                    win32_error("Promote staged replacement", &file.target, &error)
                 })?;
-                file.saved_original = true;
             }
-            // On the same volume Windows rename with no replacement fails if a new
-            // item appears between preflight and promotion.
-            move_without_replacing(&file.incoming, &file.target)
-                .map_err(|error| win32_error("Promote staged replacement", &file.target, &error))?;
             file.installed = true;
         }
         writeln!(log, "PASS: committed {} installation files", files.len())
@@ -531,14 +549,72 @@ fn commit_replacements(
     Ok(())
 }
 
+fn wide(path: &Path) -> Vec<u16> {
+    path.as_os_str().encode_wide().chain([0]).collect()
+}
+
+fn replace_preserving_acl(target: &Path, source: &Path, original: &Path) -> io::Result<()> {
+    use windows::Win32::Storage::FileSystem::{ReplaceFileW, REPLACE_FILE_FLAGS};
+    let target = wide(target);
+    let source = wide(source);
+    let original = wide(original);
+    unsafe {
+        ReplaceFileW(
+            PCWSTR(target.as_ptr()),
+            PCWSTR(source.as_ptr()),
+            PCWSTR(original.as_ptr()),
+            REPLACE_FILE_FLAGS(0),
+            None,
+            None,
+        )
+        .map_err(|error| io::Error::from_raw_os_error(error.code().0 & 0xffff))
+    }
+}
+
+fn mandatory_label(path: &Path) -> io::Result<Option<(String, u32)>> {
+    use windows::Win32::Security::{
+        Authorization::{GetNamedSecurityInfoW, SE_FILE_OBJECT},
+        GetAce, ACL, LABEL_SECURITY_INFORMATION, PSECURITY_DESCRIPTOR, SYSTEM_MANDATORY_LABEL_ACE,
+    };
+    struct Descriptor(PSECURITY_DESCRIPTOR);
+    impl Drop for Descriptor {
+        fn drop(&mut self) {
+            unsafe { LocalFree(Some(HLOCAL(self.0 .0))) };
+        }
+    }
+    let name = wide(path);
+    let mut descriptor = Descriptor(PSECURITY_DESCRIPTOR::default());
+    let mut acl: *mut ACL = std::ptr::null_mut();
+    unsafe {
+        let status = GetNamedSecurityInfoW(
+            PCWSTR(name.as_ptr()),
+            SE_FILE_OBJECT,
+            LABEL_SECURITY_INFORMATION,
+            None,
+            None,
+            None,
+            Some(&mut acl),
+            &mut descriptor.0,
+        );
+        if status.0 != 0 {
+            return Err(io::Error::from_raw_os_error(status.0 as i32));
+        }
+        // Asking specifically for the label returns only mandatory-label ACEs.
+        if acl.is_null() || (*acl).AceCount == 0 {
+            return Ok(None);
+        }
+        let mut ace = std::ptr::null_mut();
+        GetAce(acl, 0, &mut ace)
+            .map_err(|error| io::Error::from_raw_os_error(error.code().0 & 0xffff))?;
+        let ace = &*ace.cast::<SYSTEM_MANDATORY_LABEL_ACE>();
+        let sid = sid_string(PSID(std::ptr::addr_of!(ace.SidStart).cast_mut().cast()))
+            .map_err(|error| io::Error::from_raw_os_error(error.code().0 & 0xffff))?;
+        Ok(Some((sid, ace.Mask)))
+    }
+}
+
 fn move_without_replacing(source: &Path, destination: &Path) -> io::Result<()> {
     use windows::Win32::Storage::FileSystem::{MoveFileExW, MOVEFILE_WRITE_THROUGH};
-    let wide = |path: &Path| {
-        path.as_os_str()
-            .encode_wide()
-            .chain([0])
-            .collect::<Vec<_>>()
-    };
     let source = wide(source);
     let destination = wide(destination);
     unsafe {
@@ -639,11 +715,15 @@ mod tests {
         let mut files = Vec::new();
         for name in ["Cargo.lock", "kairos.exe"] {
             let target = root.path().join(name);
-            let incoming = transaction.path().join(format!("new-{name}"));
+            let incoming = tempfile::NamedTempFile::new_in(root.path())
+                .unwrap()
+                .into_temp_path();
             let original = transaction.path().join(format!("old-{name}"));
             fs::write(&target, name).unwrap();
             if name == "Cargo.lock" {
                 fs::write(&incoming, b"replacement").unwrap();
+            } else {
+                fs::remove_file(&incoming).unwrap();
             }
             files.push(Replacement {
                 target,
@@ -657,7 +737,7 @@ mod tests {
         let recovery_path = transaction.path().to_path_buf();
         let mut log = tempfile::tempfile().unwrap();
         let error = commit_replacements(files, transaction, &mut log).unwrap_err();
-        assert!(error.contains("Promote staged replacement"));
+        assert!(error.contains("Replace existing file"));
         assert!(error.contains("kairos.exe"));
         assert_eq!(
             fs::read(root.path().join("Cargo.lock")).unwrap(),
@@ -668,6 +748,52 @@ mod tests {
             b"kairos.exe"
         );
         assert!(!recovery_path.exists());
+    }
+
+    #[test]
+    fn replaces_the_payload_and_keeps_new_files_in_their_destination_directories() {
+        let root = tempfile::tempdir().unwrap();
+        let stage = root.path().join("payload");
+        let target = root.path().join("测试 Kairos");
+        for base in [&stage, &target] {
+            fs::create_dir_all(base.join("licenses/nsis-plugin")).unwrap();
+        }
+        fs::write(target.join("kairos.exe"), b"previous app").unwrap();
+        fs::write(
+            target.join("licenses/nsis-plugin/Cargo.lock"),
+            b"previous notice",
+        )
+        .unwrap();
+        fs::write(stage.join("kairos.exe"), b"replacement app").unwrap();
+        fs::write(stage.join("uninstall.exe"), b"new uninstaller").unwrap();
+        fs::write(
+            stage.join("licenses/nsis-plugin/Cargo.lock"),
+            b"replacement notice",
+        )
+        .unwrap();
+
+        install_payload(
+            &target,
+            &stage,
+            Path::new("kairos.exe"),
+            &mut tempfile::tempfile().unwrap(),
+        )
+        .unwrap();
+
+        assert_eq!(
+            fs::read(target.join("kairos.exe")).unwrap(),
+            b"replacement app"
+        );
+        assert_eq!(
+            fs::read(target.join("uninstall.exe")).unwrap(),
+            b"new uninstaller"
+        );
+        assert_eq!(
+            fs::read(target.join("licenses/nsis-plugin/Cargo.lock")).unwrap(),
+            b"replacement notice"
+        );
+        assert!(!target.join(".kairos-install.lock").exists());
+        assert_eq!(fs::read_dir(&target).unwrap().count(), 3);
     }
 
     #[test]

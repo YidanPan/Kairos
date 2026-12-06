@@ -51,7 +51,8 @@ LangString KairosFileFailed 2052 "Kairos 未能完成安装文件写入（$Kairo
 !macro KAIROS_STAGE_FILE PATH SOURCE
   ClearErrors
   File "/oname=${PATH}" "${SOURCE}"
-  IfErrors 0 +3
+  IfErrors +2
+  IfFileExists "$OUTDIR\${PATH}" +3
   StrCpy $KairosFileDetail "Extract to private staging: ${PATH}"
   Call KairosInstallationFailed
 !macroend

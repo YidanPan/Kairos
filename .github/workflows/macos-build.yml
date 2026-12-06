@@ -17,7 +17,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: 3a83493a0640a7ef3949e73b9e041f8a08f92490
+          ref: 948720785475cf2528f0d005d6a2c6485fab2e41
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -67,6 +67,10 @@ jobs:
           }
           verify_app "$app" "$proof/macos-app-icon.png"
           verify_app "$mount/Kairos.app" "$proof/macos-dmg-app-icon.png"
+          installed="$RUNNER_TEMP/pr11-installed/Applications/Kairos.app"
+          mkdir -p "$(dirname "$installed")"
+          ditto "$mount/Kairos.app" "$installed"
+          verify_app "$installed" "$proof/macos-installed-app-icon.png"
           cmp src-tauri/icons/icon.icns "$mount/.VolumeIcon.icns"
           sips -s format png -z 256 256 "$mount/.VolumeIcon.icns" --out "$proof/macos-dmg-volume-icon.png"
 
@@ -85,7 +89,8 @@ jobs:
           print("Verified the 32px runtime icon in the native binary.")
           PY
           cp "$dmg" "$proof/"
-          (cd "$proof" && shasum -a 256 -- *.png *.dmg > SHA256SUMS.txt && cat SHA256SUMS.txt)
+          git rev-parse HEAD > "$proof/BUILD_COMMIT.txt"
+          (cd "$proof" && shasum -a 256 -- *.png *.dmg BUILD_COMMIT.txt > SHA256SUMS.txt && cat SHA256SUMS.txt)
       - name: Upload DMG and rendered icon evidence
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -108,7 +113,7 @@ jobs:
           path: evidence-tools
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: 3a83493a0640a7ef3949e73b9e041f8a08f92490
+          ref: 948720785475cf2528f0d005d6a2c6485fab2e41
           persist-credentials: false
           path: product
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -167,6 +172,7 @@ jobs:
           }
           Write-Output 'Verified fresh install, uninstall, and reinstallation with identical icon-bearing binaries.'
           Copy-Item -LiteralPath $setup.FullName -Destination $proof
+          git rev-parse HEAD | Set-Content -LiteralPath (Join-Path $proof 'BUILD_COMMIT.txt') -Encoding ascii
           Get-ChildItem -LiteralPath $proof -File | Sort-Object Name | ForEach-Object {
             '{0}  {1}' -f (Get-FileHash -LiteralPath $_.FullName).Hash.ToLowerInvariant(), $_.Name
           } | Set-Content -LiteralPath (Join-Path $proof 'SHA256SUMS.txt') -Encoding ascii

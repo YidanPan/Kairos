@@ -76,11 +76,24 @@ jobs:
             echo "::error::The updater-release environment is missing TAURI_SIGNING_PRIVATE_KEY."
             exit 1
           fi
+          if [[ -z "$TAURI_SIGNING_PRIVATE_KEY_PASSWORD" ]]; then
+            echo "::error::The updater-release environment is missing TAURI_SIGNING_PRIVATE_KEY_PASSWORD."
+            exit 1
+          fi
           npm run tauri build -- --ci --target "$EXPECTED_HOST" --config src-tauri/tauri.release.conf.json -- --locked
+      - name: Test production updater signatures with the embedded public key
+        shell: bash
+        run: node scripts/test-signed-updater.mjs "$EXPECTED_HOST" --verify-built
+      - name: Verify and exercise the production NSIS installer
+        if: runner.os == 'Windows'
+        run: ./scripts/verify-windows-distribution.ps1 -UpdaterPublicKey 'src-tauri/target/kairos-test-updater.pub'
       - name: Verify the ad-hoc macOS App in the DMG and updater archive
         if: runner.os == 'macOS'
         shell: bash
         run: bash scripts/verify-macos-distribution.sh src-tauri/target/aarch64-apple-darwin/release/bundle "${GITHUB_REF_NAME#v}"
+      - name: Smoke-test the production macOS App
+        if: runner.os == 'macOS'
+        run: bash scripts/smoke-test-macos.sh
       - name: Collect only the expected public assets
         shell: bash
         run: node scripts/release.mjs collect "$GITHUB_REF_NAME" "$EXPECTED_HOST" release-assets

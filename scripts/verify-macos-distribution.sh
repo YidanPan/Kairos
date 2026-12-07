@@ -22,12 +22,15 @@ tar -xzf "$archive" -C "$scratch/archive"
 hdiutil verify "$dmg"
 hdiutil attach -readonly -nobrowse -mountpoint "$scratch/dmg" "$dmg"
 mounted=true
+cmp src-tauri/icons/icon.icns "$scratch/dmg/.VolumeIcon.icns"
 
 for copy in "$app" "$scratch/archive/Kairos.app" "$scratch/dmg/Kairos.app"; do
   plist="$copy/Contents/Info.plist"
   plutil -lint "$plist"
   test "$(plutil -extract CFBundleIdentifier raw -o - "$plist")" = app.kairos.desktop
   test "$(plutil -extract CFBundleShortVersionString raw -o - "$plist")" = "$version"
+  test "$(plutil -extract CFBundleIconFile raw -o - "$plist")" = icon.icns
+  cmp src-tauri/icons/icon.icns "$copy/Contents/Resources/icon.icns"
   executable=$(plutil -extract CFBundleExecutable raw -o - "$plist")
   lipo "$copy/Contents/MacOS/$executable" -verify_arch arm64
   codesign --verify --deep --strict "$copy"

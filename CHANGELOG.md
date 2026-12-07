@@ -4,9 +4,29 @@ This file records notable changes to Kairos. It follows [Keep a Changelog 1.1.0]
 
 ## Unreleased
 
+## [1.0.1]
+
+This stable candidate brings the existing dual-platform desktop features to the public release track. The earlier 1.0.0 draft is retained as a separate baseline.
+
+### Fixed
+
+- Windows Setup now reports restricted Low-integrity launches in English and Simplified Chinese, records the launch context, and stops before updating installed files. Ordinary Downloads launches keep the existing per-user installation flow without an elevation requirement.
+- Covered fresh Windows installation directly from Downloads and in-place upgrades from the Preview. Setup verifies a persistent database backup before replacement and stops safely if the app, database, or installation files are in use or the backup cannot be verified.
+
+### Included
+
+- Windows 11 x64 and Apple Silicon macOS share the same local tasks, categories, subtasks, reminders, completion history, preferences, and backup and restore format.
+- The official Kairos icon, Simplified Chinese and English, and Tauri Ed25519 update verification carry forward from the 1.0.0 baseline. Both production updater packages are verified against the embedded public key and their signed release version.
+
+### Upgrade from a 1.0.0 preview
+
+Download and install the stable version manually once to enable in-app updates. Keep your existing data. After installation, use **Settings → App Updates → Check for Updates** for newer stable versions.
+
+从 1.0.0 预览版升级时，请手动下载安装稳定版一次，并保留原有数据。之后可通过「设置 → 应用更新 → 检查更新」获取新版。
+
 ## [1.0.0]
 
-Kairos 1.0.0 is the first stable release for Windows 11 x64 and Apple Silicon Macs.
+Kairos 1.0.0 is the retained stable-version draft baseline for Windows 11 x64 and Apple Silicon Macs.
 
 ### Upgrade from a 1.0.0 preview
 

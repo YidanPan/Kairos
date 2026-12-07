@@ -1,6 +1,6 @@
 # App updater release acceptance
 
-Use disposable Windows and Apple Silicon profiles. Install an older updater-enabled test build, with a scratch copy of the same identifier's database. For the first 1.0.0 stable release, exercise a manual overlay install from the matching preview on each platform. Keep the official public feed check for after publication.
+Use disposable Windows and Apple Silicon profiles. Install an older updater-enabled test build, with a scratch copy of the same identifier's database. For 1.0.1, record the manual update path from the matching 1.0.0 Preview. Keep the official public feed check for after publication.
 
 | Check | Evidence to capture |
 | --- | --- |
@@ -14,4 +14,6 @@ Use disposable Windows and Apple Silicon profiles. Install an older updater-enab
 
 PR CI uses disposable Ed25519 keys to exercise the actual Tauri installer against the Windows runner's isolated historical installation and a temporary macOS App bundle. It checks that valid packages are accepted, a changed package is rejected, and fixture data remains intact. It also checks the macOS Ad-hoc signature, App content in the DMG and updater archive, and rejection of a tampered copy. This evidence covers the native install step independently of GitHub's public feed.
 
-For public release acceptance, use the [installation guide](../auto-updater/INSTALLATION.md) to verify a quarantined download on each OS. Record the normal SmartScreen and Gatekeeper prompts and whether the system offered an individual exception. Confirm the files are identified as unsigned on Windows and ad-hoc, unnotarized on macOS. For the tagged draft, record production signature verification, asset checksums and the fresh install and preview overlay results. After publication, verify the public feed and confirm that an installed 1.0.0 correctly reports no newer version while it is the latest release. Repeat the interactive download, install and restart checks when a newer signed version is available.
+The tagged draft workflow runs those native checks again on the actual production-signed assets using the public key embedded in the source. The Windows run checks a fresh installation, a Preview upgrade and uninstall with isolated fixture data. The macOS run checks signature rejection, replacement of a disposable App bundle, unchanged database bytes and startup. These checks run offline for updater verification. They do not exercise the public feed or desktop shell prompts.
+
+For interactive acceptance, use the [installation guide](../auto-updater/INSTALLATION.md) to check quarantined browser downloads and record SmartScreen or Gatekeeper behavior. Keep this separate from hosted results. After publication, verify the public feed, the latest version's no-update behavior, and the interactive download and restart from an older updater-enabled build.

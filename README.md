@@ -11,12 +11,11 @@
 <p align="center">
   <a href="https://github.com/YidanPan/Kairos"><img src="https://img.shields.io/github/stars/YidanPan/Kairos?style=flat&amp;label=Stars&amp;color=53606b" alt="GitHub stars"></a>
   <a href="LICENSE"><img src="https://img.shields.io/github/license/YidanPan/Kairos?style=flat&amp;label=License&amp;color=53606b" alt="MIT license"></a>
-  <a href="https://github.com/YidanPan/Kairos/actions/workflows/windows-build.yml?query=branch%3Acodex%2Fmacos-preview"><img src="https://img.shields.io/github/actions/workflow/status/YidanPan/Kairos/windows-build.yml?branch=codex%2Fmacos-preview&amp;event=push&amp;style=flat&amp;label=Windows%20preview%20build" alt="Windows preview build status"></a>
-  <a href="https://github.com/YidanPan/Kairos/actions/workflows/macos-build.yml?query=branch%3Acodex%2Fmacos-preview"><img src="https://img.shields.io/github/actions/workflow/status/YidanPan/Kairos/macos-build.yml?branch=codex%2Fmacos-preview&amp;event=push&amp;style=flat&amp;label=macOS%20preview%20build" alt="macOS preview build status"></a>
+  <a href="https://github.com/YidanPan/Kairos/actions/workflows/ci.yml?query=branch%3Amain"><img src="https://img.shields.io/github/actions/workflow/status/YidanPan/Kairos/ci.yml?branch=main&amp;event=push&amp;style=flat&amp;label=CI" alt="Main branch CI"></a>
 </p>
 
 <p align="center">
-  <a href="#download"><img src="https://img.shields.io/badge/Preview%20platforms-Windows%20x64%20%2F%20Apple%20Silicon-53606b?style=flat" alt="Windows x64 and Apple Silicon preview platforms"></a>
+  <a href="#download"><img src="https://img.shields.io/badge/Platforms-Windows%20x64%20%2F%20Apple%20Silicon-53606b?style=flat" alt="Windows x64 and Apple Silicon"></a>
   <a href="#architecture"><img src="https://img.shields.io/badge/Tauri-2-53606b?style=flat" alt="Tauri 2"></a>
   <a href="#architecture"><img src="https://img.shields.io/badge/Frontend-React%20%2B%20TypeScript-53606b?style=flat" alt="React and TypeScript frontend"></a>
 </p>
@@ -61,13 +60,15 @@ The frameless panel supports themes, transparency, global shortcuts, and launch 
 
 ## Download
 
-Both desktop platforms share this source tree. Stable downloads are listed on GitHub Releases after publication. The original preview builds remain available at the links below. [GitHub Releases](https://github.com/YidanPan/Kairos/releases)
+Stable installers and SHA-256 checksums appear on the release page after publication. [GitHub Releases](https://github.com/YidanPan/Kairos/releases)
 
-**Windows 11 x64.** Download `Kairos_1.0.0_x64-setup.exe`, run it, then open Kairos from the Start menu. The NSIS installer has no Authenticode publisher signature and may trigger SmartScreen. It downloads WebView2 if needed. Windows ARM64 remains unverified. [Windows preview release](https://github.com/YidanPan/Kairos/releases/tag/v1.0.0-preview.1)
+**Windows 11 x64.** For 1.0.1, use `Kairos_1.0.1_x64-setup.exe`. Verify the hash, then double-click it in Downloads and follow the per-user setup wizard. The NSIS setup has no Authenticode publisher signature and may trigger SmartScreen. WebView2 is downloaded if needed. [Windows installation guide](docs/auto-updater/INSTALLATION.md#windows-x64)
 
-**Apple Silicon · macOS 12 or later.** Download `Kairos_1.0.0_aarch64.dmg`, open it, and drag Kairos into Applications. The App uses ad-hoc signing, with no Developer ID signature or Apple notarization. Gatekeeper may prompt on first launch. [macOS preview release](https://github.com/YidanPan/Kairos/releases/tag/v1.0.0-macos-preview.1) · [macOS preview guide](https://github.com/YidanPan/Kairos/blob/v1.0.0-macos-preview.1/docs/macos-preview.md)
+**Apple Silicon · macOS 12 or later.** For 1.0.1, use `Kairos_1.0.1_aarch64.dmg`. Verify the hash, open the DMG and drag Kairos into Applications. The app is ad-hoc signed, with no Developer ID signature or Apple notarization. Gatekeeper may prompt on first launch. [macOS installation guide](docs/auto-updater/INSTALLATION.md#apple-silicon-macos)
 
-Verify release checksums before opening the installer. If you are upgrading from a 1.0.0 preview, install the first updater-enabled stable version manually once. [Installation and security prompts](docs/auto-updater/INSTALLATION.md)
+From a 1.0.0 Preview, install the stable version manually once. After that, use **Settings → App Updates → Check for Updates** for later stable releases. [Upgrade guide](docs/auto-updater/INSTALLATION.md#upgrade--升级)
+
+Historical downloads remain available. [Windows Preview](https://github.com/YidanPan/Kairos/releases/tag/v1.0.0-preview.1) · [Apple Silicon Preview](https://github.com/YidanPan/Kairos/releases/tag/v1.0.0-macos-preview.1)
 
 ## Getting started
 
@@ -143,7 +144,7 @@ npm run tauri build -- --ci --no-sign --target x86_64-pc-windows-msvc -- --locke
 npm run tauri build -- --ci --no-sign --target aarch64-apple-darwin -- --locked
 ~~~
 
-The Windows installer is under `src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/`. The macOS app and disk image are under `src-tauri/target/aarch64-apple-darwin/release/bundle/`. CI checks the frontend on Ubuntu and tests and builds on both native platforms. The badges above track the earlier preview build workflows.
+The Windows installer is under `src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/`. The macOS app and disk image are under `src-tauri/target/aarch64-apple-darwin/release/bundle/`. CI checks the frontend on Ubuntu and tests and builds on both native platforms. The CI badge above tracks the main branch.
 
 ## Project links
 

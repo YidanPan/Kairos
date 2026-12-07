@@ -4,12 +4,12 @@
 
 | Version or source | Security maintenance |
 | --- | --- |
-| Latest Windows 11 x64 preview, currently [v1.0.0-preview.1](https://github.com/YidanPan/Kairos/releases/tag/v1.0.0-preview.1) | In scope |
-| Latest Apple Silicon macOS preview, currently [v1.0.0-macos-preview.1](https://github.com/YidanPan/Kairos/releases/tag/v1.0.0-macos-preview.1) | In scope |
+| Latest published stable release for Windows 11 x64 and Apple Silicon macOS | In scope after publication |
+| Current Windows and macOS previews | In scope until the first public stable release |
 | Current `main` shared Windows and Apple Silicon source | In scope |
-| Older, superseded previews | Update to the latest preview to receive security fixes |
+| Older, superseded releases | Update to the latest supported version to receive security fixes |
 
-Kairos may deliver a security fix in a newer preview.
+See [GitHub Releases](https://github.com/YidanPan/Kairos/releases) for published builds. If you still use a Preview when a stable build becomes available, install it manually once to enable in-app updates.
 
 ## Reporting a vulnerability
 

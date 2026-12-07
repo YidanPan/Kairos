@@ -11,12 +11,11 @@
 <p align="center">
   <a href="https://github.com/YidanPan/Kairos"><img src="https://img.shields.io/github/stars/YidanPan/Kairos?style=flat&amp;label=Stars&amp;color=53606b" alt="GitHub Star 数"></a>
   <a href="LICENSE"><img src="https://img.shields.io/github/license/YidanPan/Kairos?style=flat&amp;label=License&amp;color=53606b" alt="MIT 许可证"></a>
-  <a href="https://github.com/YidanPan/Kairos/actions/workflows/windows-build.yml?query=branch%3Acodex%2Fmacos-preview"><img src="https://img.shields.io/github/actions/workflow/status/YidanPan/Kairos/windows-build.yml?branch=codex%2Fmacos-preview&amp;event=push&amp;style=flat&amp;label=Windows%20preview%20build" alt="Windows 预览版构建状态"></a>
-  <a href="https://github.com/YidanPan/Kairos/actions/workflows/macos-build.yml?query=branch%3Acodex%2Fmacos-preview"><img src="https://img.shields.io/github/actions/workflow/status/YidanPan/Kairos/macos-build.yml?branch=codex%2Fmacos-preview&amp;event=push&amp;style=flat&amp;label=macOS%20preview%20build" alt="macOS 预览版构建状态"></a>
+  <a href="https://github.com/YidanPan/Kairos/actions/workflows/ci.yml?query=branch%3Amain"><img src="https://img.shields.io/github/actions/workflow/status/YidanPan/Kairos/ci.yml?branch=main&amp;event=push&amp;style=flat&amp;label=CI" alt="main 分支 CI"></a>
 </p>
 
 <p align="center">
-  <a href="#下载"><img src="https://img.shields.io/badge/Preview%20platforms-Windows%20x64%20%2F%20Apple%20Silicon-53606b?style=flat" alt="Windows x64 和 Apple Silicon 预览平台"></a>
+  <a href="#下载"><img src="https://img.shields.io/badge/Platforms-Windows%20x64%20%2F%20Apple%20Silicon-53606b?style=flat" alt="Windows x64 和 Apple Silicon"></a>
   <a href="#架构"><img src="https://img.shields.io/badge/Tauri-2-53606b?style=flat" alt="Tauri 2"></a>
   <a href="#架构"><img src="https://img.shields.io/badge/Frontend-React%20%2B%20TypeScript-53606b?style=flat" alt="React 与 TypeScript 前端"></a>
 </p>
@@ -61,13 +60,15 @@
 
 ## 下载
 
-两个桌面平台共用这套源码。稳定版发布后可从 GitHub Releases 下载。以下链接保留了历史预览版。[GitHub Releases](https://github.com/YidanPan/Kairos/releases)
+稳定版公开发布后，安装包和 SHA-256 校验文件会出现在发布页。 [GitHub Releases](https://github.com/YidanPan/Kairos/releases)
 
-**Windows 11 x64。** 下载并运行 `Kairos_1.0.0_x64-setup.exe`，安装后从开始菜单打开 Kairos。NSIS 安装包没有 Authenticode 发布者签名，可能触发 SmartScreen 提示。缺少 WebView2 时安装程序会联网下载。Windows ARM64 仍待验证。[Windows 预览版发布页](https://github.com/YidanPan/Kairos/releases/tag/v1.0.0-preview.1)
+**Windows 11 x64。** 1.0.1 使用 `Kairos_1.0.1_x64-setup.exe`。核对哈希后，在「下载」文件夹中双击并按当前用户安装向导操作。NSIS 安装包没有 Authenticode 发布者签名，可能出现 SmartScreen 提示。缺少 WebView2 时，安装程序会联网下载。 [Windows 安装指南](docs/auto-updater/INSTALLATION.md#windows-x64)
 
-**Apple Silicon · macOS 12 或更新版本。** 下载并打开 `Kairos_1.0.0_aarch64.dmg`，将 Kairos 拖入「应用程序」。App 使用 Ad-hoc 签名，没有 Developer ID 签名，也未经 Apple 公证。首次打开时可能出现 Gatekeeper 提示。[macOS 预览版发布页](https://github.com/YidanPan/Kairos/releases/tag/v1.0.0-macos-preview.1) · [macOS 预览使用指南](https://github.com/YidanPan/Kairos/blob/v1.0.0-macos-preview.1/docs/macos-preview.md)
+**Apple Silicon · macOS 12 或更新版本。** 1.0.1 使用 `Kairos_1.0.1_aarch64.dmg`。核对哈希后打开 DMG，将 Kairos 拖入「应用程序」。App 使用 Ad-hoc 签名，没有 Developer ID 签名，也未经 Apple 公证。首次打开时可能出现 Gatekeeper 提示。 [macOS 安装指南](docs/auto-updater/INSTALLATION.md#apple-silicon-macos)
 
-打开安装包前请核对校验和。从 1.0.0 预览版升级时，需要手动安装一次首个支持应用内更新的稳定版。[安装校验与安全提示](docs/auto-updater/INSTALLATION.md)
+从 1.0.0 预览版升级时，请手动安装稳定版一次。此后可在「设置 → 应用更新 → 检查更新」获取新版。 [升级指南](docs/auto-updater/INSTALLATION.md#upgrade--升级)
+
+仍可查阅历史下载。 [Windows 预览版](https://github.com/YidanPan/Kairos/releases/tag/v1.0.0-preview.1) · [Apple Silicon 预览版](https://github.com/YidanPan/Kairos/releases/tag/v1.0.0-macos-preview.1)
 
 ## 快速上手
 
@@ -143,7 +144,7 @@ npm run tauri build -- --ci --no-sign --target x86_64-pc-windows-msvc -- --locke
 npm run tauri build -- --ci --no-sign --target aarch64-apple-darwin -- --locked
 ~~~
 
-Windows 安装包位于 `src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/`。macOS 应用及磁盘映像位于 `src-tauri/target/aarch64-apple-darwin/release/bundle/`。CI 在 Ubuntu 上检查前端，在两个原生平台上运行测试和构建。顶部徽章跟踪此前的预览版构建工作流。
+Windows 安装包位于 `src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/`。macOS 应用及磁盘映像位于 `src-tauri/target/aarch64-apple-darwin/release/bundle/`。CI 在 Ubuntu 上检查前端，在两个原生平台上运行测试和构建。顶部 CI 徽章跟踪 main 分支。
 
 ## 项目资料
 

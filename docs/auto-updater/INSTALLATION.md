@@ -40,6 +40,12 @@ Users of a 1.0.0 preview or another build without App Updates need to install th
 
 使用 1.0.0 预览版或其他不带应用内更新功能的版本，须手动覆盖安装首个支持更新的稳定版。请保留现有数据，如需备份可先在设置中导出。之后通过「设置 → 应用更新 → 检查更新」检查更新。应用会使用内置的 Tauri Ed25519 公钥校验更新包及其版本，系统策略仍可能影响安装或启动。
 
+### Windows Low integrity / Windows 低完整性
+
+If Setup reports Low integrity, it has stopped before backing up data or replacing app files. If a restricted launcher opened Setup, try File Explorer in your normal Windows session. If the message persists, keep Windows security settings enabled and report the log, installer SHA-256 and EXE integrity label. [Windows launch checks](../release-acceptance/WINDOWS_INSTALLER_INTEGRITY.md)
+
+如果 Windows 以低完整性启动安装程序，Kairos 会在备份数据或替换应用文件前停止。如果之前通过受限制的启动程序打开，请在正常 Windows 会话中使用文件资源管理器重试。如果仍然失败，请保持 Windows 安全设置开启，并提供日志、安装包 SHA-256 和 EXE 的完整性标签。[Windows 安装验收](../release-acceptance/WINDOWS_INSTALLER_INTEGRITY.md)
+
 ### Windows upgrade backup / Windows 升级备份
 
 Exit Kairos from its notification-area menu before running Setup from File Explorer in the account you normally use. Setup verifies a persistent database snapshot before replacing application files and checks that the installation target is writable. If Setup stops, open the diagnostic log at the path shown by the installer. Backup logs can be under `%LOCALAPPDATA%\app.kairos.desktop\installer-logs` or in the Windows temporary directory. Installation-target diagnostics have a separate `install-target-logs` directory. Keep the existing database and backups. [Backup locations and recovery](RELEASE_GUIDE.md#windows-upgrade-backups)

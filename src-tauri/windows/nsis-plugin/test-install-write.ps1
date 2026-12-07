@@ -128,6 +128,9 @@ function Invoke-Case([string]$name, [int]$expectedExit, [string]$pattern, [scrip
     }
     $newBackup = @(List-Logs $backupLogs | Where-Object { $_ -notin $beforeBackup })
     $snapshot = $null
+    if ($name -eq 'low-installer' -and $newBackup.Count -ne 0) {
+        throw 'Low-integrity setup reached the backup phase'
+    }
     if ($newBackup.Count -eq 1) {
         Copy-Item -LiteralPath $newBackup[0] -Destination (Join-Path $results "$name-backup.log")
         $snapshot = Verify-Snapshot $newBackup[0]
@@ -183,9 +186,22 @@ New-Item -ItemType Directory -Path $lowTemp | Out-Null
 Copy-Item -LiteralPath $Candidate -Destination $lowInstaller
 Set-Low $lowInstaller L
 Set-Low $lowTemp '(OI)(CI)L'
+$localCandidate = Join-Path $lowScratch 'candidate.exe'
+Copy-Item -LiteralPath $Candidate -Destination $localCandidate
+if ((Get-Hash $lowInstaller) -ne (Get-Hash $localCandidate)) {
+    throw 'The Low and ordinary LocalAppData fixtures differ in file contents'
+}
 if (-not ('LowBackupTestProcess' -as [type])) {
     Add-Type -Path (Join-Path $PSScriptRoot 'low-backup-test-process.cs')
 }
+$localTokens = [LowBackupTestProcess]::Observe($localCandidate)
+$lowTokens = [LowBackupTestProcess]::Observe($lowInstaller)
+if ($localTokens -notmatch 'Launcher integrity=(S-1-16-(8192|8448|12288)); installer integrity=\1; same user=True' -or
+    $lowTokens -notmatch 'Launcher integrity=S-1-16-(8192|8448|12288); installer integrity=S-1-16-4096; same user=True') {
+    throw "Unexpected installer launch tokens. LocalAppData: $localTokens; Low EXE: $lowTokens"
+}
+Write-Output "LocalAppData launch evidence: $localTokens"
+Write-Output "Low-labelled EXE launch evidence: $lowTokens"
 $low = {
     $oldTemp = $env:TEMP
     $oldTmp = $env:TMP
@@ -200,6 +216,7 @@ $low = {
 }
 Invoke-Case 'low-installer' 3 '(?s)NSIS installer token:.*integrity=0x1000.*Install/backup helper token:.*integrity=0x1000.*below Medium integrity.*Win32 5' $low
 $script:lowLogs = Join-Path $results 'no-additional-low-logs'
+$Candidate = $localCandidate
 Invoke-Case 'medium' 0 '(?s)NSIS installer token:.*integrity=0x[23]000.*PASS: committed' $standard
 Invoke-Case 'repeat' 0 'PASS: committed' $standard
 "Evidence: $results"

@@ -23,6 +23,10 @@ use windows::{
             TOKEN_PRIVILEGES, TOKEN_QUERY, TOKEN_USER,
         },
         System::{
+            Diagnostics::ToolHelp::{
+                CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W,
+                TH32CS_SNAPPROCESS,
+            },
             RestartManager::{
                 RmEndSession, RmGetList, RmRegisterResources, RmStartSession, CCH_RM_SESSION_KEY,
                 RM_PROCESS_INFO,
@@ -38,6 +42,8 @@ use super::{known_folder, open_log, same_directory, BUNDLE_ID, REPARSE_POINT};
 use windows::Win32::UI::Shell::CSIDL_LOCAL_APPDATA;
 
 const FAILED: i32 = 3;
+// Returned to NSIS to select the localized explanation. Setup still exits 3.
+const BELOW_MEDIUM: i32 = 31;
 const MEDIUM_INTEGRITY: u32 = 0x2000;
 const DELETE_AND_WRITE_DATA: u32 = 0x00010002;
 const READ_ONLY: u32 = 0x1;
@@ -166,22 +172,59 @@ fn identity(process: HANDLE, label: &str, log: &mut File) -> Result<Identity, St
     Ok(identity)
 }
 
-fn verify_tokens(pid: u32, log: &mut File) -> Result<(), String> {
-    let installer = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) }
-        .map_err(|error| format!("Open NSIS installer process {pid}: {error}"))?;
-    let installer = unsafe { OwnedHandle::from_raw_handle(installer.0) };
-    let parent = identity(HANDLE(installer.as_raw_handle()), "NSIS installer", log)?;
-    let helper = identity(unsafe { GetCurrentProcess() }, "Install/backup helper", log)?;
-    if parent != helper {
+fn launcher_pid(installer_pid: u32) -> windows::core::Result<u32> {
+    let snapshot = unsafe { CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0)? };
+    let snapshot = unsafe { OwnedHandle::from_raw_handle(snapshot.0) };
+    let handle = HANDLE(snapshot.as_raw_handle());
+    let mut entry = PROCESSENTRY32W {
+        dwSize: size_of::<PROCESSENTRY32W>() as u32,
+        ..Default::default()
+    };
+    unsafe { Process32FirstW(handle, &mut entry)? };
+    while entry.th32ProcessID != installer_pid {
+        unsafe { Process32NextW(handle, &mut entry)? };
+    }
+    Ok(entry.th32ParentProcessID)
+}
+
+fn log_launcher(installer_pid: u32, log: &mut File) {
+    // A launcher can exit before setup checks its token. This snapshot is
+    // diagnostic only and must never authorize an installation.
+    let result = (|| {
+        let pid =
+            launcher_pid(installer_pid).map_err(|error| format!("Find NSIS launcher: {error}"))?;
+        let launcher = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) }
+            .map_err(|error| format!("Open observed launcher PID {pid}: {error}"))?;
+        let launcher = unsafe { OwnedHandle::from_raw_handle(launcher.0) };
+        identity(
+            HANDLE(launcher.as_raw_handle()),
+            &format!("NSIS launcher (observed PID {pid})"),
+            log,
+        )?;
+        Ok::<_, String>(())
+    })();
+    if let Err(error) = result {
+        let _ = writeln!(log, "NSIS launcher token unavailable: {error}");
+    }
+}
+
+fn matching_integrity(installer: &Identity, helper: &Identity) -> Result<u32, String> {
+    if installer != helper {
         return Err(
             "The NSIS installer and helper have different user or integrity tokens. [Win32 5]"
                 .into(),
         );
     }
-    if parent.integrity < MEDIUM_INTEGRITY {
-        return Err("The installer is running below Medium integrity. [Win32 5]".into());
-    }
-    Ok(())
+    Ok(installer.integrity)
+}
+
+fn verify_tokens(pid: u32, log: &mut File) -> Result<u32, String> {
+    let installer = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) }
+        .map_err(|error| format!("Open NSIS installer process {pid}: {error}"))?;
+    let installer = unsafe { OwnedHandle::from_raw_handle(installer.0) };
+    let parent = identity(HANDLE(installer.as_raw_handle()), "NSIS installer", log)?;
+    let helper = identity(unsafe { GetCurrentProcess() }, "Install/backup helper", log)?;
+    matching_integrity(&parent, &helper)
 }
 
 fn locking_processes(path: &Path) -> String {
@@ -638,6 +681,7 @@ pub fn run(args: impl Iterator<Item = OsString>) -> i32 {
     let local = Path::new(local);
     let response = Path::new(response);
     let mut log_path = String::from("-");
+    let mut failure_status = FAILED;
     let run = || -> Result<(), String> {
         let profile = known_folder(CSIDL_LOCAL_APPDATA).map_err(|error| error.to_string())?;
         if !same_directory(local, &profile) {
@@ -659,7 +703,11 @@ pub fn run(args: impl Iterator<Item = OsString>) -> i32 {
                 .to_str()
                 .and_then(|value| value.parse().ok())
                 .ok_or("Invalid NSIS process identifier")?;
-            verify_tokens(pid, &mut log)?;
+            if verify_tokens(pid, &mut log)? < MEDIUM_INTEGRITY {
+                log_launcher(pid, &mut log);
+                failure_status = BELOW_MEDIUM;
+                return Err("The installer is running below Medium integrity. [Win32 5]".into());
+            }
             verify_ancestors(target, false)?;
             let exe = Path::new(executable);
             if exe.file_name() != Some(executable.as_os_str()) {
@@ -699,8 +747,10 @@ pub fn run(args: impl Iterator<Item = OsString>) -> i32 {
         })
         .flat_map(u16::to_le_bytes)
         .collect::<Vec<_>>();
-    if fs::write(response, report).is_err() || result.is_err() {
+    if fs::write(response, report).is_err() {
         FAILED
+    } else if result.is_err() {
+        failure_status
     } else {
         0
     }
@@ -709,6 +759,30 @@ pub fn run(args: impl Iterator<Item = OsString>) -> i32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn installer_and_helper_must_agree_on_user_and_integrity() {
+        let installer = Identity {
+            sid: "installer".into(),
+            integrity: MEDIUM_INTEGRITY,
+        };
+        for helper in [
+            Identity {
+                sid: "another user".into(),
+                integrity: MEDIUM_INTEGRITY,
+            },
+            Identity {
+                sid: installer.sid.clone(),
+                integrity: 0x1000,
+            },
+        ] {
+            assert!(matching_integrity(&installer, &helper).is_err());
+        }
+        assert_eq!(
+            matching_integrity(&installer, &installer),
+            Ok(MEDIUM_INTEGRITY)
+        );
+    }
 
     #[test]
     fn replacement_failure_restores_earlier_files_and_the_current_original() {

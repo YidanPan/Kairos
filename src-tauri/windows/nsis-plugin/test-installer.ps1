@@ -128,12 +128,26 @@ function Assert-InstalledNotices {
     }
 }
 
-Invoke-Setup $candidate "/S /D=$install"
+$downloads = Join-Path $env:USERPROFILE 'Downloads'
+$downloadFolder = Join-Path $downloads ('Kairos-ci-' + [Guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Path $downloadFolder | Out-Null
+$downloadCandidate = Join-Path $downloadFolder (Split-Path -Leaf $candidate)
+Copy-Item -LiteralPath $candidate -Destination $downloadCandidate
+if ((Get-FileHash -LiteralPath $downloadCandidate).Hash -ne (Get-FileHash -LiteralPath $candidate).Hash) {
+    throw 'The Downloads fixture bytes differ from the tested installer'
+}
+Add-Type -Path (Join-Path $PSScriptRoot 'low-backup-test-process.cs')
+$downloadTokens = [LowBackupTestProcess]::Observe($downloadCandidate)
+if ($downloadTokens -notmatch 'Launcher integrity=(S-1-16-(8192|8448|12288)); installer integrity=\1; same user=True') {
+    throw "Unexpected standard Downloads launch token: $downloadTokens"
+}
+Write-Output "Downloads launch evidence: $downloadTokens"
+Invoke-Setup $downloadCandidate "/S /D=$install"
 if ((Get-FileHash -LiteralPath $exe).Hash -ne $expected) { throw 'Fresh installation did not install the validated candidate' }
 Assert-InstalledNotices
 Invoke-Setup $uninstall '/S'
 Assert-Uninstalled $exe
-Write-Output 'PASS: NSIS fresh installation and removal'
+Write-Output 'PASS: NSIS fresh installation directly from Downloads with Start-Process and removal'
 
 $preview = Join-Path $scratch 'previous-preview.exe'
 & curl.exe --fail --location --silent --show-error --retry 3 --output $preview 'https://github.com/YidanPan/Kairos/releases/download/v1.0.0-preview.1/Kairos_1.0.0_x64-setup.exe'

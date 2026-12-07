@@ -161,6 +161,24 @@ jobs:
           }
           Write-Output "Verified rebuilt NSIS DLL SHA-256: $pluginHash"
           & src-tauri/windows/nsis-plugin/test-installer.ps1 -InstallerPath $installers[0].FullName -ReferenceExe $installedExe -UpdaterPublicKey 'src-tauri/target/kairos-test-updater.pub'
+      - name: Prepare verified Windows QA download
+        if: runner.os == 'Windows' && github.event_name == 'pull_request'
+        shell: pwsh
+        run: |
+          $setup = Get-Item -Path 'src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/Kairos_*_x64-setup.exe'
+          $folder = Join-Path $env:RUNNER_TEMP 'kairos-windows-qa'
+          New-Item -ItemType Directory -Path $folder | Out-Null
+          $copy = Copy-Item -LiteralPath $setup.FullName -Destination $folder -PassThru
+          $hash = (Get-FileHash -LiteralPath $copy.FullName).Hash.ToLowerInvariant()
+          "$hash  $($copy.Name)" | Set-Content -LiteralPath (Join-Path $folder 'SHA256SUMS.txt')
+      - name: Upload Windows QA candidate
+        if: runner.os == 'Windows' && github.event_name == 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: kairos-windows-qa-${{ github.event.pull_request.head.sha }}
+          path: ${{ runner.temp }}/kairos-windows-qa/
+          if-no-files-found: error
+          retention-days: 7
       - name: Verify the macOS App, DMG and updater archive
         if: runner.os == 'macOS'
         shell: bash

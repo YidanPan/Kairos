@@ -9,6 +9,9 @@ Var KairosInstallerPid
 LangString KairosFileFailed 1033 "Kairos could not complete file installation ($KairosFileStatus).$\r$\n$KairosFileDetail$\r$\nLog: $KairosFileLog$\r$\nIf Kairos is in the notification area, choose Exit and wait for it to close. Start Setup from File Explorer while signed in as the usual Kairos user."
 LangString KairosFileFailed 2052 "Kairos 未能完成安装文件写入（$KairosFileStatus）。$\r$\n$KairosFileDetail$\r$\n日志：$KairosFileLog$\r$\n如果 Kairos 仍在通知区域，请选择退出并等待程序关闭。请在平时使用 Kairos 的账户中，通过文件资源管理器重新打开安装程序。"
 
+LangString KairosLowIntegrity 1033 "Windows started Setup with Low integrity. Kairos stopped before backing up data or replacing files.$\r$\nLog: $KairosFileLog$\r$\nIf Setup was opened through a restricted launcher, try File Explorer in your normal Windows session. If this message persists, contact support with the log. Keep your Windows security settings enabled."
+LangString KairosLowIntegrity 2052 "Windows 以低完整性启动了安装程序。Kairos 已在备份数据或替换文件前停止。$\r$\n日志：$KairosFileLog$\r$\n如果是通过受限制的启动程序打开，请在正常 Windows 会话中使用文件资源管理器重试。如果仍显示此消息，请附上日志联系支持。请保持 Windows 安全设置开启。"
+
 !macro KAIROS_CHECK_FILE_RESULT
   ClearErrors
   FileOpen $0 "$PLUGINSDIR\kairos-files.result" r
@@ -30,6 +33,7 @@ LangString KairosFileFailed 2052 "Kairos 未能完成安装文件写入（$Kairo
   Push $0
   StrCpy $KairosFileDetail "Could not extract or run the installation file helper."
   StrCpy $KairosFileLog "-"
+  StrCpy $KairosFileMarker ""
   StrCpy $KairosFileStatus "prepare-file-helper"
   ClearErrors
   InitPluginsDir
@@ -60,7 +64,12 @@ LangString KairosFileFailed 2052 "Kairos 未能完成安装文件写入（$Kairo
 !macro KAIROS_DEFINE_INSTALL_FUNCTIONS
 Function KairosInstallationFailed
   DetailPrint "$KairosFileDetail"
-  MessageBox MB_OK|MB_ICONSTOP "$(KairosFileFailed)" /SD IDOK
+  ${If} $KairosFileStatus == "31"
+  ${AndIf} $KairosFileMarker == "KAIROS_INSTALL_RESULT_V1"
+    MessageBox MB_OK|MB_ICONSTOP "$(KairosLowIntegrity)" /SD IDOK
+  ${Else}
+    MessageBox MB_OK|MB_ICONSTOP "$(KairosFileFailed)" /SD IDOK
+  ${EndIf}
   SetErrorLevel 3
   Quit
 FunctionEnd

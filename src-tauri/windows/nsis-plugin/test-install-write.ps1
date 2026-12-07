@@ -128,6 +128,9 @@ function Invoke-Case([string]$name, [int]$expectedExit, [string]$pattern, [scrip
     }
     $newBackup = @(List-Logs $backupLogs | Where-Object { $_ -notin $beforeBackup })
     $snapshot = $null
+    if ($name -eq 'low-downloads' -and $newBackup.Count -ne 0) {
+        throw 'Low-integrity setup reached the backup phase'
+    }
     if ($newBackup.Count -eq 1) {
         Copy-Item -LiteralPath $newBackup[0] -Destination (Join-Path $results "$name-backup.log")
         $snapshot = Verify-Snapshot $newBackup[0]
@@ -177,15 +180,31 @@ try {
 $lowScratch = Join-Path $env:LOCALAPPDATA ('kairos-install-low-' + [Guid]::NewGuid())
 New-Item -ItemType Directory -Path $lowScratch | Out-Null
 $lowTemp = Join-Path $lowScratch 'temp'
-$lowInstaller = Join-Path $lowScratch 'candidate-low.exe'
+$lowDownloads = Join-Path $lowScratch 'Downloads'
+$lowInstaller = Join-Path $lowDownloads 'candidate.exe'
 $script:lowLogs = Join-Path $lowTemp 'Kairos/install-target-logs'
-New-Item -ItemType Directory -Path $lowTemp | Out-Null
-Copy-Item -LiteralPath $Candidate -Destination $lowInstaller
-Set-Low $lowInstaller L
+New-Item -ItemType Directory -Path $lowTemp, $lowDownloads | Out-Null
+Set-Low $lowDownloads '(OI)(CI)L'
 Set-Low $lowTemp '(OI)(CI)L'
+# A new file written to this disposable Downloads inherits its label. Writing
+# bytes avoids copying any security metadata from the source installer.
+[IO.File]::WriteAllBytes($lowInstaller, [IO.File]::ReadAllBytes((Resolve-Path -LiteralPath $Candidate).Path))
+$localCandidate = Join-Path $lowScratch 'candidate.exe'
+Copy-Item -LiteralPath $Candidate -Destination $localCandidate
+if ((Get-Hash $lowInstaller) -ne (Get-Hash $localCandidate)) {
+    throw 'The Low and ordinary LocalAppData fixtures differ in file contents'
+}
 if (-not ('LowBackupTestProcess' -as [type])) {
     Add-Type -Path (Join-Path $PSScriptRoot 'low-backup-test-process.cs')
 }
+$localTokens = [LowBackupTestProcess]::Observe($localCandidate)
+$lowTokens = [LowBackupTestProcess]::Observe($lowInstaller)
+if ($localTokens -notmatch 'Launcher integrity=(S-1-16-(8192|8448|12288)); installer integrity=\1; same user=True' -or
+    $lowTokens -notmatch 'Launcher integrity=S-1-16-(8192|8448|12288); installer integrity=S-1-16-4096; same user=True') {
+    throw "Unexpected installer launch tokens. LocalAppData: $localTokens; Low EXE: $lowTokens"
+}
+Write-Output "LocalAppData launch evidence: $localTokens"
+Write-Output "Low Downloads launch evidence: $lowTokens"
 $low = {
     $oldTemp = $env:TEMP
     $oldTmp = $env:TMP
@@ -198,8 +217,9 @@ $low = {
         $env:TMP = $oldTmp
     }
 }
-Invoke-Case 'low-installer' 3 '(?s)NSIS installer token:.*integrity=0x1000.*Install/backup helper token:.*integrity=0x1000.*below Medium integrity.*Win32 5' $low
+Invoke-Case 'low-downloads' 3 '(?s)NSIS installer token:.*integrity=0x1000.*Install/backup helper token:.*integrity=0x1000.*below Medium integrity.*Win32 5' $low
 $script:lowLogs = Join-Path $results 'no-additional-low-logs'
+$Candidate = $localCandidate
 Invoke-Case 'medium' 0 '(?s)NSIS installer token:.*integrity=0x[23]000.*PASS: committed' $standard
 Invoke-Case 'repeat' 0 'PASS: committed' $standard
 "Evidence: $results"

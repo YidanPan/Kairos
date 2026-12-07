@@ -78,7 +78,21 @@ public static class LowBackupTestProcess
         }
     }
 
-    public static int Run(string image, string arguments, string expectedUser)
+    static string[] ReadIdentity(IntPtr process)
+    {
+        IntPtr token;
+        Require(OpenProcessToken(process, 0x0008, out token), "Open test process token");
+        try
+        {
+            return new[] { ReadSid(token, 1), ReadSid(token, 25) };
+        }
+        finally
+        {
+            CloseHandle(token);
+        }
+    }
+
+    static ProcessInfo LaunchSuspended(string image, string arguments)
     {
         const uint createSuspended = 0x00000004;
         const uint createNoWindow = 0x08000000;
@@ -86,23 +100,50 @@ public static class LowBackupTestProcess
         var command = new StringBuilder("\"" + image + "\" " + arguments);
         ProcessInfo process;
         Require(CreateProcess(image, command, IntPtr.Zero, IntPtr.Zero, false,
-            createSuspended | createNoWindow, IntPtr.Zero, null, ref startup, out process), "Launch Low test helper");
-        bool finished = false;
-        try
+            createSuspended | createNoWindow, IntPtr.Zero, null, ref startup, out process), "Launch suspended test process");
+        return process;
+    }
+
+    // Do not resume the process. This observes the actual token assigned by
+    // Windows to a verified installer without invoking installer logic.
+    public static string Observe(string image)
+    {
+        using (var launcher = System.Diagnostics.Process.GetCurrentProcess())
         {
-            IntPtr token;
-            Require(OpenProcessToken(process.Process, 0x0008, out token), "Open test process token");
+            string[] parent = ReadIdentity(launcher.Handle);
+            var process = LaunchSuspended(image, "");
             try
             {
-                string user = ReadSid(token, 1);
-                string integrity = ReadSid(token, 25);
-                if (user != expectedUser || integrity != "S-1-16-4096")
-                    throw new InvalidOperationException("The backup helper token does not match the fixture user at Low integrity: " + integrity);
+                string[] child = ReadIdentity(process.Process);
+                return "Launcher integrity=" + parent[1] + "; installer integrity=" + child[1] +
+                    "; same user=" + (parent[0] == child[0]) +
+                    "; launcher PID=" + launcher.Id + "; installer PID=" + process.ProcessId;
             }
             finally
             {
-                CloseHandle(token);
+                try
+                {
+                    Require(TerminateProcess(process.Process, 1), "Terminate suspended installer");
+                    Require(WaitForSingleObject(process.Process, 5000) == 0, "Wait for suspended installer to stop");
+                }
+                finally
+                {
+                    CloseHandle(process.Thread);
+                    CloseHandle(process.Process);
+                }
             }
+        }
+    }
+
+    public static int Run(string image, string arguments, string expectedUser)
+    {
+        ProcessInfo process = LaunchSuspended(image, arguments);
+        bool finished = false;
+        try
+        {
+            string[] identity = ReadIdentity(process.Process);
+            if (identity[0] != expectedUser || identity[1] != "S-1-16-4096")
+                throw new InvalidOperationException("The helper token does not match the fixture user at Low integrity: " + identity[1]);
 
             Require(ResumeThread(process.Thread) != uint.MaxValue, "Resume Low test helper");
             uint wait = WaitForSingleObject(process.Process, 45000);

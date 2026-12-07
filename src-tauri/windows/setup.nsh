@@ -9,8 +9,8 @@ Var KairosInstallerPid
 LangString KairosFileFailed 1033 "Kairos could not complete file installation ($KairosFileStatus).$\r$\n$KairosFileDetail$\r$\nLog: $KairosFileLog$\r$\nIf Kairos is in the notification area, choose Exit and wait for it to close. Start Setup from File Explorer while signed in as the usual Kairos user."
 LangString KairosFileFailed 2052 "Kairos 未能完成安装文件写入（$KairosFileStatus）。$\r$\n$KairosFileDetail$\r$\n日志：$KairosFileLog$\r$\n如果 Kairos 仍在通知区域，请选择退出并等待程序关闭。请在平时使用 Kairos 的账户中，通过文件资源管理器重新打开安装程序。"
 
-LangString KairosLowIntegrity 1033 "Windows started Setup with Low integrity. Kairos stopped before backing up data or replacing files.$\r$\nLog: $KairosFileLog$\r$\nIf Setup was opened through a restricted launcher, try File Explorer in your normal Windows session. If this message persists, contact support with the log. Keep your Windows security settings enabled."
-LangString KairosLowIntegrity 2052 "Windows 以低完整性启动了安装程序。Kairos 已在备份数据或替换文件前停止。$\r$\n日志：$KairosFileLog$\r$\n如果是通过受限制的启动程序打开，请在正常 Windows 会话中使用文件资源管理器重试。如果仍显示此消息，请附上日志联系支持。请保持 Windows 安全设置开启。"
+LangString KairosLowIntegrity 1033 "Setup stopped because Windows started it with Low integrity. Your Kairos data and installed files are unchanged.$\r$\n$\r$\nIf Downloads is restricted, download a fresh copy from the official Kairos release in your browser. Use Save As to choose a location your Windows policy allows for installers. Open the verified download in File Explorer.$\r$\n$\r$\nIf your device policy blocks installation, contact your administrator. Keep Windows security protections enabled.$\r$\nLog: $KairosFileLog"
+LangString KairosLowIntegrity 2052 "Windows 以低完整性启动了安装程序，安装已停止。你的 Kairos 数据和已安装文件保持原样。$\r$\n$\r$\n如果「下载」文件夹受限，请用浏览器从 Kairos 官方发布页重新下载，在「另存为」中选择 Windows 策略允许用于安装程序的位置，并在确认下载文件无误后用文件资源管理器打开。$\r$\n$\r$\n如果设备策略禁止安装，请联系管理员。请保持 Windows 安全防护开启。$\r$\n日志：$KairosFileLog"
 
 !macro KAIROS_CHECK_FILE_RESULT
   ClearErrors

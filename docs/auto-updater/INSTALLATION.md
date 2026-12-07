@@ -42,9 +42,9 @@ Users of a 1.0.0 preview or another build without App Updates need to install th
 
 ### Windows Low integrity / Windows 低完整性
 
-If Setup reports Low integrity, it has stopped before backing up data or replacing app files. If a restricted launcher opened Setup, try File Explorer in your normal Windows session. If the message persists, keep Windows security settings enabled and report the log, installer SHA-256 and EXE integrity label. [Windows launch checks](../release-acceptance/WINDOWS_INSTALLER_INTEGRITY.md)
+If Setup reports Low integrity, your data and installed files are unchanged. If Downloads is restricted and your device permits installation, use your browser to download a fresh copy from the official release and choose a location approved for installers in **Save As**. Verify the download and open it in File Explorer. Keep Windows protections enabled. If device policy blocks the installation, contact your administrator. [Windows launch checks](../release-acceptance/WINDOWS_INSTALLER_INTEGRITY.md)
 
-如果 Windows 以低完整性启动安装程序，Kairos 会在备份数据或替换应用文件前停止。如果之前通过受限制的启动程序打开，请在正常 Windows 会话中使用文件资源管理器重试。如果仍然失败，请保持 Windows 安全设置开启，并提供日志、安装包 SHA-256 和 EXE 的完整性标签。[Windows 安装验收](../release-acceptance/WINDOWS_INSTALLER_INTEGRITY.md)
+如果安装程序提示低完整性，原有数据和已安装文件保持原样。如果「下载」文件夹受限、但设备允许安装，请用浏览器从官方发布页重新下载，在「另存为」中选择设备允许存放安装包的位置。校验文件后用文件资源管理器打开。请保持 Windows 安全防护开启。如果设备策略禁止安装，请联系管理员。[Windows 安装验收](../release-acceptance/WINDOWS_INSTALLER_INTEGRITY.md)
 
 ### Windows upgrade backup / Windows 升级备份
 

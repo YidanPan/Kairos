@@ -24,11 +24,17 @@ Replace `X.Y.Z` with the release version. Stop if the hash differs. The SHA-256 
 
 ## Windows x64
 
+On a standard Windows desktop, double-click the verified EXE in Downloads and follow the per-user Setup wizard. The 1.0.1 filename is `Kairos_1.0.1_x64-setup.exe`.
+
+在普通 Windows 桌面中，从「下载」文件夹双击已校验的 EXE，按当前用户安装向导操作。1.0.1 文件名为 `Kairos_1.0.1_x64-setup.exe`。
+
 The NSIS installer has no Authenticode publisher signature. If Windows shows the expected SmartScreen reputation warning, cancel first and verify the source and hash above. If you decide to proceed and Windows offers it, choose **More info → Run anyway** for this installer. Smart App Control or an organization policy can block the file and omit that option. Keep system-wide protections enabled and contact your administrator if the setting is managed. Stop on a Defender malware detection or a hash mismatch. [Microsoft app and browser protection](https://support.microsoft.com/en-us/windows/security/windows-security/app-browser-control-in-the-windows-security-app) · [Smart App Control](https://support.microsoft.com/en-us/windows/security/threat-malware-protection/smart-app-control-frequently-asked-questions)
 
 NSIS 安装包没有 Authenticode 发布者签名。遇到 SmartScreen 信誉提示时，请先取消，按上文核对来源和哈希。确认继续且系统提供该选项时，可对本次安装选择「更多信息 → 仍要运行」。智能应用控制或组织策略可能直接阻止安装。请保持系统防护开启，受管设备请联系管理员。若 Defender 报告恶意软件或哈希不匹配，请停止安装。
 
 ## Apple Silicon macOS
+
+The 1.0.1 disk image is `Kairos_1.0.1_aarch64.dmg` for Apple Silicon. 1.0.1 的安装文件为 `Kairos_1.0.1_aarch64.dmg`，适用于 Apple Silicon。
 
 The App uses an ad-hoc signature. It has neither a Developer ID signature nor Apple notarization. Open the DMG, drag Kairos to Applications and try opening it there. If you verified the download, trust its source and choose to proceed after the expected unidentified-developer warning, use **System Settings → Privacy & Security → Open Anyway**, when offered. Stop if macOS reports damage, malware or a modified app. A managed policy may prevent opening; keep Gatekeeper enabled. [Apple guide to safely opening apps](https://support.apple.com/en-us/102445)
 

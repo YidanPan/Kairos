@@ -6,6 +6,7 @@ import process from 'node:process';
 import { artifactNames } from './release.mjs';
 
 const target = process.argv[2];
+const useExistingArtifacts = process.argv[3] === '--verify-built';
 const windows = target === 'x86_64-pc-windows-msvc';
 if (windows ? process.platform !== 'win32' || process.arch !== 'x64'
   : target !== 'aarch64-apple-darwin' || process.platform !== 'darwin' || process.arch !== 'arm64') {
@@ -22,16 +23,19 @@ delete env.TAURI_SIGNING_PRIVATE_KEY;
 delete env.TAURI_SIGNING_PRIVATE_KEY_PASSWORD;
 delete env.TAURI_SIGNING_PRIVATE_KEY_PATH;
 try {
-  // CLI output can include the secret. Only the temporary file is used.
-  execFileSync(process.execPath, [cli, 'signer', 'generate', '--ci', '--write-keys', key], { env, stdio: 'ignore' });
-  const pubkey = readFileSync(publicFile, 'utf8').trim();
-  writeFileSync(override, JSON.stringify({ plugins: { updater: { pubkey } } }));
-  execFileSync(process.execPath, [
-    cli, 'build', '--ci', '--target', target,
-    '--config', 'src-tauri/tauri.release.conf.json', '--config', override, '--', '--locked',
-  ], { env: { ...env, TAURI_SIGNING_PRIVATE_KEY: key }, stdio: 'inherit' });
-
   const config = JSON.parse(readFileSync('src-tauri/tauri.conf.json', 'utf8'));
+  if (useExistingArtifacts) {
+    writeFileSync(publicFile, config.plugins.updater.pubkey);
+  } else {
+    // CLI output can include the secret. Only the temporary file is used.
+    execFileSync(process.execPath, [cli, 'signer', 'generate', '--ci', '--write-keys', key], { env, stdio: 'ignore' });
+    const pubkey = readFileSync(publicFile, 'utf8').trim();
+    writeFileSync(override, JSON.stringify({ plugins: { updater: { pubkey } } }));
+    execFileSync(process.execPath, [
+      cli, 'build', '--ci', '--target', target,
+      '--config', 'src-tauri/tauri.release.conf.json', '--config', override, '--', '--locked',
+    ], { env: { ...env, TAURI_SIGNING_PRIVATE_KEY: key }, stdio: 'inherit' });
+  }
   const names = artifactNames(config.version);
   const bundle = resolve('src-tauri/target', target, 'release/bundle');
   const artifact = windows ? join(bundle, 'nsis', names.windows) : join(bundle, 'macos', names.mac);

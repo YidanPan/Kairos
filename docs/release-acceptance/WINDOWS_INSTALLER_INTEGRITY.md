@@ -30,7 +30,20 @@ Setup retains the Medium threshold and separate SID/token agreement check before
 
 For an EXE already labelled Low, the stop is expected. Setup cannot elevate that launch inside the original security context. The dialog offers a browser **Save As** for a fresh download only in a location the device permits for normal installers. It does not move or relabel the existing EXE, start a second installer, request elevation, or change Windows security settings. If the device blocks the installation, stop and contact the administrator. If the message persists in an authorized location, record the installer hash, file label, launch method and diagnostic log.
 
-## Windows desktop check before merging
+## Windows 11 desktop acceptance for PR #16
+
+| Scenario | Result | Evidence |
+| --- | --- | --- |
+| Fresh installation started from Downloads in File Explorer | PASS | Maintainer-confirmed native test in the isolated `KairosQA` Windows 11 profile. Double-clicking the downloaded installer started Setup and the installation completed without an unexpected error. |
+| Existing Kairos Preview upgraded in place | PASS | Maintainer-confirmed native test in the same profile. Running the PR #16 installer over the existing Preview completed without an unexpected error. |
+
+The maintainer identified the candidate as the PR #16 Windows installer. The published QA package for source commit `d207033e5aa03bb7709501cf6e3aa36c065b4e10` was independently verified to contain an EXE with SHA-256 `f610203a763e6cf6ff288f88a61f47c09c7fb6d145110489586fd47d44f676ac`. The specific EXE hash from the `KairosQA` profile, the Windows build number, the installed Preview build and native log or screenshot captures were not independently available. [QA artifact](https://github.com/YidanPan/Kairos/actions/runs/47728272135/artifacts/16021290885)
+
+### Data preservation evidence
+
+The Windows CI run that produced that candidate installed a historical Preview and performed the signed NSIS upgrade with synthetic data. It checked schema 8, SQLite integrity and foreign keys, and the expected task, category, linked subtask, reminder preferences, completion history, app settings and custom greeting in both the live database and the verified backup. It also compared the language settings file and checked that the database bytes were unchanged across installer rejection and repeat-install cases. The maintainer confirmed the two native install outcomes above. The detailed data checks come from the CI fixture, since no before-and-after record comparison from the `KairosQA` profile was available. [Windows CI log](https://github.com/YidanPan/Kairos/actions/runs/47728272135/job/146331478645)
+
+## Repeatable Windows desktop test matrix
 
 Use a fresh standard, non-admin account on a disposable Windows 11 x64 VM or clean test machine. Start the browser and File Explorer from its normal desktop. Leave Windows security and attachment settings at their defaults. Use only synthetic Kairos data. Keep evidence from the affected admin Downloads separate from the clean profile's default-path check.
 

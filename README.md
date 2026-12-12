@@ -62,9 +62,9 @@ The frameless panel supports themes, transparency, global shortcuts, and launch 
 
 Stable installers and SHA-256 checksums appear on the release page after publication. [GitHub Releases](https://github.com/YidanPan/Kairos/releases)
 
-**Windows 11 x64.** For 1.0.1, use `Kairos_1.0.1_x64-setup.exe`. Verify the hash, then double-click it in Downloads and follow the per-user setup wizard. The NSIS setup has no Authenticode publisher signature and may trigger SmartScreen. WebView2 is downloaded if needed. [Windows installation guide](docs/auto-updater/INSTALLATION.md#windows-x64)
+**Windows 11 x64.** For 1.1.0, use `Kairos_1.1.0_x64-setup.exe`. Verify the hash, then double-click it in Downloads and follow the per-user setup wizard. The NSIS setup has no Authenticode publisher signature and may trigger SmartScreen. WebView2 is downloaded if needed. [Windows installation guide](docs/auto-updater/INSTALLATION.md#windows-x64)
 
-**Apple Silicon · macOS 12 or later.** For 1.0.1, use `Kairos_1.0.1_aarch64.dmg`. Verify the hash, open the DMG and drag Kairos into Applications. The app is ad-hoc signed, with no Developer ID signature or Apple notarization. Gatekeeper may prompt on first launch. [macOS installation guide](docs/auto-updater/INSTALLATION.md#apple-silicon-macos)
+**Apple Silicon · macOS 12 or later.** For 1.1.0, use `Kairos_1.1.0_aarch64.dmg`. Verify the hash, open the DMG and drag Kairos into Applications. The app is ad-hoc signed, with no Developer ID signature or Apple notarization. Gatekeeper may prompt on first launch. [macOS installation guide](docs/auto-updater/INSTALLATION.md#apple-silicon-macos)
 
 From a 1.0.0 Preview, install the stable version manually once. After that, use **Settings → App Updates → Check for Updates** for later stable releases. [Upgrade guide](docs/auto-updater/INSTALLATION.md#upgrade--升级)
 
@@ -108,7 +108,7 @@ Kairos uses zero-cost distribution. Windows releases can show a SmartScreen warn
 
 ## App updates
 
-Users of the 1.0.0 previews need to install the first updater-enabled stable release manually. After that, use **Settings → App Updates → Check for Updates**. Kairos shows the release notes and waits for your confirmation before downloading. Updates preserve the application identifier and its local data directory. [Update guide](docs/auto-updater/README.md)
+Users of the 1.0.0 previews need to install the first updater-enabled stable release manually. After that, use **Settings → App Updates → Check for Updates**. In 1.1.0, you can also opt into checks on startup and every 24 hours. The panel shows an offer and waits for your confirmation before downloading. See the [1.1 feature guide in Chinese](docs/preview-1.1.md). Updates preserve the application identifier and its local data directory. [Update guide](docs/auto-updater/README.md)
 
 ## Interface language
 

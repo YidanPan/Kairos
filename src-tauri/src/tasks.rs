@@ -7,9 +7,10 @@ use tauri::{AppHandle, Manager};
 
 use crate::{backup, storage};
 
-mod advanced;
+pub(crate) mod advanced;
 mod recurrence;
 mod statistics;
+pub mod undo;
 use advanced::{Scope, Subtask, TaskEdits};
 use recurrence::Rule;
 
@@ -20,12 +21,14 @@ mod tests;
 
 type BoardResult<T> = Result<T, String>;
 
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Task {
     id: String,
     title: String,
     category_id: Option<String>,
+    #[cfg_attr(test, ts(type = "Priority"))]
     priority: String,
     scheduled_date: Option<String>,
     due_date: Option<String>,
@@ -35,14 +38,17 @@ pub struct Task {
     completed_at: Option<String>,
     trashed_at: Option<String>,
     rescheduled_on: Option<String>,
+    #[cfg_attr(test, ts(type = "number"))]
     manual_order: i64,
     series_id: Option<String>,
     origin_series_id: Option<String>,
     occurrence_on: Option<String>,
     skipped_at: Option<String>,
     recurrence: Option<Rule>,
+    carry_count: u32,
 }
 
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[derive(Debug, Serialize)]
 struct Category {
     id: String,
@@ -50,6 +56,7 @@ struct Category {
     color: String,
 }
 
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct ScheduleChange {
@@ -60,6 +67,7 @@ struct ScheduleChange {
     automatic: bool,
 }
 
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Board {
@@ -69,8 +77,11 @@ pub struct Board {
     sort_mode: SortMode,
     subtasks: Vec<Subtask>,
     statistics: statistics::Statistics,
+    has_more: bool,
+    has_skipped: bool,
 }
 
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[derive(Clone, Copy, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum SortMode {
@@ -78,6 +89,7 @@ pub enum SortMode {
     Manual,
 }
 
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[derive(Clone, Copy, Debug, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Priority {
@@ -96,6 +108,7 @@ impl Priority {
     }
 }
 
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[derive(Clone, Debug, Deserialize)]
 #[serde(tag = "field", content = "value", rename_all = "camelCase")]
 pub enum Change {
@@ -107,12 +120,15 @@ pub enum Change {
     Notes(String),
 }
 
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[derive(Clone, Debug, Deserialize)]
 pub struct Deadline {
     date: Option<String>,
     time: Option<String>,
 }
 
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[cfg_attr(test, ts(rename = "TaskAction"))]
 #[derive(Debug, Deserialize)]
 #[serde(
     tag = "kind",
@@ -120,6 +136,16 @@ pub struct Deadline {
     rename_all_fields = "camelCase"
 )]
 pub enum Action {
+    UndoCompletion {
+        id: String,
+    },
+    AddTasks {
+        items: Vec<NewTask>,
+    },
+    PlanTasks {
+        ids: Vec<String>,
+        date: Option<String>,
+    },
     Create {
         id: String,
         title: String,
@@ -198,8 +224,44 @@ pub enum Action {
     },
 }
 
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NewTask {
+    id: String,
+    title: String,
+    scheduled_date: Option<String>,
+    due_date: Option<String>,
+    due_time: Option<String>,
+    priority: Priority,
+    category: Option<String>,
+    #[cfg_attr(test, ts(optional))]
+    recurrence: Option<Rule>,
+    #[cfg_attr(test, ts(optional))]
+    notes: Option<String>,
+    #[cfg_attr(test, ts(optional))]
+    reminders: Option<crate::reminders::TaskPreferences>,
+}
+
+#[derive(Default, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct View {
+    archive: Option<String>,
+    offset: u32,
+    query: String,
+    day: String,
+    detail: Option<String>,
+    statistics: bool,
+    #[serde(skip)]
+    all: bool,
+}
+
 #[tauri::command]
-pub async fn task_board(app: AppHandle, action: Option<Action>) -> BoardResult<Board> {
+pub async fn task_board(
+    app: AppHandle,
+    action: Option<Action>,
+    view: Option<View>,
+) -> BoardResult<Board> {
     let directory = app
         .path()
         .app_data_dir()
@@ -212,7 +274,15 @@ pub async fn task_board(app: AppHandle, action: Option<Action>) -> BoardResult<B
         ) {
             backup::before_change(&directory)?;
         }
-        board(&mut database, action, Local::now().naive_local())
+        let state = app.state::<undo::Slot>();
+        let mut slot = state.0.lock().map_err(|e| e.to_string())?;
+        execute_board(
+            &mut database,
+            action,
+            Local::now().naive_local(),
+            &view.unwrap_or_default(),
+            &mut slot,
+        )
     })
     .await
     .map_err(|error| error.to_string())?
@@ -226,20 +296,67 @@ pub fn complete_from_reminder(
     advanced::set_completed(transaction, id, true, today)
 }
 
+#[cfg(test)]
 fn board(
     connection: &mut Connection,
     action: Option<Action>,
     now: NaiveDateTime,
 ) -> BoardResult<Board> {
+    read_board(
+        connection,
+        action,
+        now,
+        &View {
+            all: true,
+            statistics: true,
+            ..View::default()
+        },
+    )
+}
+
+#[cfg(test)]
+fn read_board(
+    connection: &mut Connection,
+    action: Option<Action>,
+    now: NaiveDateTime,
+    view: &View,
+) -> BoardResult<Board> {
+    execute_board(connection, action, now, view, &mut None)
+}
+
+fn execute_board(
+    connection: &mut Connection,
+    action: Option<Action>,
+    now: NaiveDateTime,
+    view: &View,
+    slot: &mut Option<undo::Completion>,
+) -> BoardResult<Board> {
     let transaction = connection
         .transaction_with_behavior(TransactionBehavior::Immediate)
         .map_err(db_error)?;
-    if let Some(action) = action {
-        apply(&transaction, action, now)?;
+    let changed = action.is_some();
+    let mut pending = None;
+    match action {
+        Some(Action::SetCompleted {
+            id,
+            completed: true,
+        }) => {
+            pending = undo::Completion::complete(&transaction, id, now.date())?;
+        }
+        Some(Action::UndoCompletion { id }) => {
+            slot.as_ref()
+                .ok_or("Undo expired.")?
+                .undo(&transaction, &id, now.date())?;
+        }
+        Some(action) => apply(&transaction, action, now)?,
+        None => {}
     }
     carry_forward(&transaction, now).map_err(db_error)?;
-    let result = snapshot(&transaction, now.date()).map_err(db_error)?;
+    let result = snapshot(&transaction, now.date(), view).map_err(db_error)?;
     transaction.commit().map_err(db_error)?;
+    if changed {
+        *slot = pending;
+    }
     Ok(result)
 }
 
@@ -266,6 +383,64 @@ fn validate_date(value: Option<&str>) -> BoardResult<()> {
 
 fn apply(tx: &Transaction<'_>, action: Action, now: NaiveDateTime) -> BoardResult<()> {
     match action {
+        Action::PlanTasks { ids, date } => {
+            for id in ids {
+                let active:bool=tx.query_row("SELECT EXISTS(SELECT 1 FROM tasks WHERE id=?1 AND completed_at IS NULL AND trashed_at IS NULL AND skipped_at IS NULL)",[&id],|r|r.get(0)).map_err(db_error)?;
+                if !active {
+                    return Err("This task is unavailable.".into());
+                }
+                advanced::edit_occurrence(
+                    tx,
+                    &id,
+                    Change::ScheduledDate(date.clone()),
+                    Scope::This,
+                )?;
+            }
+        }
+        Action::AddTasks { items } => {
+            if items.is_empty() || items.len() > 5000 {
+                return Err("Choose between 1 and 5000 tasks.".into());
+            }
+            for item in items.into_iter().rev() {
+                let id = required_text(&item.id, "task ID")?;
+                let title = required_text(&item.title, "task title")?;
+                validate_date(item.scheduled_date.as_deref())?;
+                let mut category_id = None;
+                if let Some(name) = item.category {
+                    let name = required_text(&name, "category name")?;
+                    tx.execute("INSERT INTO categories(id,name,color) VALUES(lower(hex(randomblob(16))),?1,'#468078') ON CONFLICT(name) DO NOTHING",[name]).map_err(db_error)?;
+                    category_id = Some(
+                        tx.query_row("SELECT id FROM categories WHERE name=?1", [name], |r| {
+                            r.get::<_, String>(0)
+                        })
+                        .map_err(db_error)?,
+                    );
+                }
+                tx.execute("INSERT INTO tasks(id,title,scheduled_date,manual_order,priority,category_id,notes) VALUES (?1,?2,?3,(SELECT coalesce(min(manual_order),0)-1 FROM tasks),?4,?5,?6)",params![id,title,item.scheduled_date,item.priority.as_str(),category_id,item.notes.unwrap_or_default()]).map_err(db_error)?;
+                edit(
+                    tx,
+                    id,
+                    Change::Deadline(Deadline {
+                        date: item.due_date,
+                        time: item.due_time,
+                    }),
+                )?;
+                if let Some(reminders) = item.reminders {
+                    crate::reminders::save_task(tx, id, &reminders)?;
+                }
+                if let Some(rule) = item.recurrence {
+                    advanced::apply(
+                        tx,
+                        Action::SaveRecurrence {
+                            id: id.to_string(),
+                            rule: Some(rule),
+                            scope: Scope::Future,
+                        },
+                        now.date(),
+                    )?;
+                }
+            }
+        }
         Action::SetRestDays { days } => statistics::set_rest_days(tx, days)?,
         Action::Create { id, title } => {
             let title = required_text(&title, "task title")?;
@@ -433,9 +608,68 @@ fn carry_forward(tx: &Transaction<'_>, now: NaiveDateTime) -> rusqlite::Result<(
     Ok(())
 }
 
-fn snapshot(tx: &Transaction<'_>, today: chrono::NaiveDate) -> rusqlite::Result<Board> {
-    let mut task_query = tx.prepare("SELECT t.id,t.title,t.category_id,t.priority,t.scheduled_date,t.due_date,t.due_time,t.notes,t.created_at,t.completed_at,t.trashed_at,t.rescheduled_on,t.manual_order,t.series_id,t.origin_series_id,t.occurrence_on,t.skipped_at,s.rule
-        FROM tasks t LEFT JOIN recurrence_series s ON s.id=t.series_id ORDER BY t.manual_order,t.created_at DESC,t.id")?;
+fn snapshot(
+    tx: &Transaction<'_>,
+    today: chrono::NaiveDate,
+    view: &View,
+) -> rusqlite::Result<Board> {
+    tx.execute_batch("CREATE TEMP TABLE IF NOT EXISTS visible_tasks(id TEXT PRIMARY KEY); DELETE FROM visible_tasks;")?;
+    let active = if view.all {
+        "INSERT INTO visible_tasks SELECT id FROM tasks"
+    } else {
+        "INSERT INTO visible_tasks SELECT id FROM tasks WHERE completed_at IS NULL AND trashed_at IS NULL AND skipped_at IS NULL"
+    };
+    tx.execute(active, [])?;
+    let mut has_more = false;
+    let column = match view.archive.as_deref() {
+        Some("completed") => Some("completed_at"),
+        Some("trash") => Some("trashed_at"),
+        Some("skipped") => Some("skipped_at"),
+        _ => None,
+    };
+    if let Some(column) = column {
+        let condition = if column == "trashed_at" {
+            ""
+        } else {
+            "AND trashed_at IS NULL"
+        };
+        let sql = format!(
+            "SELECT id,title,notes FROM tasks WHERE {column} IS NOT NULL {condition}
+            AND (?1='' OR date({column},'localtime')=?1)
+            ORDER BY {column} DESC,id"
+        );
+        let mut stmt = tx.prepare(&sql)?;
+        let mut rows = stmt.query([&view.day])?;
+        let term = view.query.trim().to_lowercase();
+        let mut count = 0;
+        while let Some(row) = rows.next()? {
+            if !term.is_empty()
+                && !row.get::<_, String>(1)?.to_lowercase().contains(&term)
+                && !row.get::<_, String>(2)?.to_lowercase().contains(&term)
+            {
+                continue;
+            }
+            count += 1;
+            if count <= view.offset {
+                continue;
+            }
+            if count - view.offset > 50 {
+                has_more = true;
+                break;
+            }
+            tx.execute(
+                "INSERT OR IGNORE INTO visible_tasks VALUES(?1)",
+                [row.get::<_, String>(0)?],
+            )?;
+        }
+    }
+    let has_skipped = tx.query_row(
+        "SELECT EXISTS(SELECT 1 FROM tasks WHERE skipped_at IS NOT NULL AND trashed_at IS NULL)",
+        [],
+        |r| r.get(0),
+    )?;
+    let mut task_query = tx.prepare("SELECT t.id,t.title,t.category_id,t.priority,t.scheduled_date,t.due_date,t.due_time,t.notes,t.created_at,t.completed_at,t.trashed_at,t.rescheduled_on,t.manual_order,t.series_id,t.origin_series_id,t.occurrence_on,t.skipped_at,s.rule,(SELECT count(*) FROM task_schedule_history h WHERE h.task_id=t.id AND h.automatic=1)
+        FROM tasks t LEFT JOIN recurrence_series s ON s.id=t.series_id WHERE t.id IN visible_tasks ORDER BY t.manual_order,t.created_at DESC,t.id")?;
     let tasks = task_query
         .query_map([], |row| {
             Ok(Task {
@@ -457,6 +691,7 @@ fn snapshot(tx: &Transaction<'_>, today: chrono::NaiveDate) -> rusqlite::Result<
                 occurrence_on: row.get(15)?,
                 skipped_at: row.get(16)?,
                 recurrence: advanced::read_rule(row, 17)?,
+                carry_count: row.get(18)?,
             })
         })?
         .collect::<rusqlite::Result<_>>()?;
@@ -471,9 +706,16 @@ fn snapshot(tx: &Transaction<'_>, today: chrono::NaiveDate) -> rusqlite::Result<
             })
         })?
         .collect::<rusqlite::Result<_>>()?;
-    let mut history_query = tx.prepare("SELECT task_id,previous_date,next_date,changed_at,automatic FROM task_schedule_history ORDER BY id DESC")?;
-    let schedule_history = history_query
-        .query_map([], |row| {
+    let schedule_history = if view.detail.is_none() && !view.all {
+        Vec::new()
+    } else {
+        let filter = if view.all { "" } else { "WHERE task_id=?1" };
+        let mut stmt = tx.prepare(&format!(
+            "SELECT task_id,previous_date,next_date,changed_at,automatic
+            FROM task_schedule_history {filter} ORDER BY id DESC"
+        ))?;
+        let details = view.detail.iter().filter(|_| !view.all);
+        let history = stmt.query_map(rusqlite::params_from_iter(details), |row| {
             Ok(ScheduleChange {
                 task_id: row.get(0)?,
                 previous_date: row.get(1)?,
@@ -481,8 +723,9 @@ fn snapshot(tx: &Transaction<'_>, today: chrono::NaiveDate) -> rusqlite::Result<
                 changed_at: row.get(3)?,
                 automatic: row.get(4)?,
             })
-        })?
-        .collect::<rusqlite::Result<_>>()?;
+        })?;
+        history.collect::<rusqlite::Result<_>>()?
+    };
     let sort: Option<String> = tx
         .query_row(
             "SELECT value FROM app_settings WHERE key='task-sort'",
@@ -501,6 +744,12 @@ fn snapshot(tx: &Transaction<'_>, today: chrono::NaiveDate) -> rusqlite::Result<
         schedule_history,
         sort_mode,
         subtasks: advanced::subtasks(tx)?,
-        statistics: statistics::read(tx, today)?,
+        statistics: if view.statistics {
+            statistics::read(tx, today)?
+        } else {
+            statistics::summary(tx, today)?
+        },
+        has_more,
+        has_skipped,
     })
 }

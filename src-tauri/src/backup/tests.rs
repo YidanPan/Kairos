@@ -206,7 +206,7 @@ fn malformed_files_and_schema_are_rejected_and_rotation_keeps_unrelated_files() 
     let future = folder.path().join("future.sqlite3");
     snapshot(&current, &future, false).unwrap();
     let future_db = Connection::open(&future).unwrap();
-    future_db.pragma_update(None, "user_version", 9).unwrap();
+    future_db.pragma_update(None, "user_version", 10).unwrap();
     drop(future_db);
     let future_bytes = fs::read(&future).unwrap();
     assert!(stage(folder.path(), &future).is_err());
@@ -336,4 +336,60 @@ fn backup_copy_surfaces_sqlite_full_without_changing_source() {
         .query_row("SELECT length(payload) FROM fixture", [], |row| row.get(0))
         .unwrap();
     assert_eq!(length, 262144);
+}
+
+#[test]
+fn merged_purged_completion_is_relinked_and_undoable() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut db = fixture(folder.path());
+    let today = Local::now().date_naive();
+    add_task(&db, "a", "Read");
+    let tx = db.transaction().unwrap();
+    crate::tasks::advanced::set_completed(&tx, "a", true, today).unwrap();
+    tx.commit().unwrap();
+    let saved = before_change(folder.path()).unwrap();
+    db.execute("DELETE FROM tasks WHERE id='a'", []).unwrap();
+    let (prepared, _) = stage(folder.path(), &saved).unwrap();
+    for _ in 0..2 {
+        apply_restore(folder.path(), &prepared, RestoreMode::Merge).unwrap();
+    }
+    let tx = db.transaction().unwrap();
+    assert_eq!(
+        tx.query_row("SELECT count(*) FROM task_completions", [], |r| r
+            .get::<_, i64>(0))
+            .unwrap(),
+        1
+    );
+    crate::tasks::advanced::set_completed(&tx, "a", false, today).unwrap();
+    assert_eq!(
+        tx.query_row(
+            "SELECT count(*) FROM task_completions WHERE restored_at IS NULL",
+            [],
+            |r| r.get::<_, i64>(0)
+        )
+        .unwrap(),
+        0
+    );
+}
+
+#[test]
+fn encrypted_folder_preview_merges_missing_tasks_and_preserves_local_edits() {
+    let source = tempfile::tempdir().unwrap();
+    let target = tempfile::tempdir().unwrap();
+    let shared = tempfile::tempdir().unwrap();
+    let password = "just a test passphrase";
+    let local = fixture(target.path());
+    add_task(&local, "a", "edited");
+    let incoming = fixture(source.path());
+    add_task(&incoming, "a", "original");
+    add_task(&incoming, "b", "new");
+    let (_, first) = prepare_sync(target.path(), shared.path(), password).unwrap();
+    assert_eq!(first.merge_additions, 0);
+    let snapshot = before_change(source.path()).unwrap();
+    let path = shared.path().join("Kairos-Sync.kairos");
+    portable::encrypt(&snapshot, &path, password).unwrap();
+    let (prepared, preview) = prepare_sync(target.path(), shared.path(), password).unwrap();
+    assert_eq!(preview.merge_additions, 1);
+    apply_restore(target.path(), &prepared, RestoreMode::Merge).unwrap();
+    assert_eq!(titles(&local), ["edited", "new"]);
 }

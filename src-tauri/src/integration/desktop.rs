@@ -24,8 +24,14 @@ pub(super) fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     } else {
         "Ctrl+Alt+Shift"
     };
-    for (key, label, event) in SHORTCUTS {
-        let binding = format!("{modifiers}+{key}");
+    let keys = state.preferences.lock().unwrap().shortcuts.clone();
+    for (index, (key, label, event)) in SHORTCUTS.into_iter().enumerate() {
+        let letter = if super::valid_shortcuts(&keys) {
+            keys.get(index).map(String::as_str).unwrap_or(key)
+        } else {
+            key
+        };
+        let binding = format!("{modifiers}+{letter}");
         let registration =
             app.global_shortcut()
                 .on_shortcut(binding.as_str(), move |app, _, shortcut| {

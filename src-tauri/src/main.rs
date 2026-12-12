@@ -1,6 +1,8 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 mod backup;
+#[cfg(any(windows, target_os = "macos"))]
+mod exchange;
 mod integration;
 mod language;
 mod panel;
@@ -88,6 +90,7 @@ fn main() {
             language::mac::set_app_menu(app.handle(), language::locale(app.handle()))?;
             panel::setup(app)?;
             integration::setup(app.handle())?;
+            app.manage(tasks::undo::Slot::default());
             app.manage(backup::BackupState::default());
             #[cfg(any(windows, target_os = "macos"))]
             app.manage(updates::Session::default());
@@ -122,6 +125,9 @@ fn main() {
             updates::download_update,
             #[cfg(any(windows, target_os = "macos"))]
             updates::install_update,
+            #[cfg(any(windows, target_os = "macos"))]
+            exchange::save_text,
+            backup::preview_sync,
             backup::backup_status,
             backup::create_backup,
             backup::set_backup_directory,

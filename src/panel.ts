@@ -1,22 +1,49 @@
 import { invoke } from '@tauri-apps/api/core';
-import { LogicalSize, PhysicalPosition, availableMonitors, currentMonitor, getCurrentWindow, primaryMonitor } from '@tauri-apps/api/window';
+import {
+  LogicalSize,
+  PhysicalPosition,
+  availableMonitors,
+  currentMonitor,
+  getCurrentWindow,
+  primaryMonitor,
+} from '@tauri-apps/api/window';
 import type { Monitor } from '@tauri-apps/api/window';
 import type { PointerEvent } from 'react';
 
 export type Theme = 'system' | 'light' | 'dark';
 export type Transparency = 'solid' | 'light' | 'medium' | 'transparent';
-export interface Appearance { theme: Theme; transparency: Transparency }
+export interface Appearance {
+  theme: Theme;
+  transparency: Transparency;
+}
 
-interface Layout { left: number; top: number; width: number; height: number }
-interface Preferences extends Appearance { display: string | null; layouts: Record<string, Layout> }
+interface Layout {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+interface Preferences extends Appearance {
+  display: string | null;
+  layouts: Record<string, Layout>;
+}
 
 export const defaultAppearance: Appearance = { theme: 'system', transparency: 'light' };
 const minimumWidth = 320;
 const minimumHeight = 250;
 const defaultWidth = 440;
 
-export const resizeHandles = ['North', 'South', 'East', 'West', 'NorthEast', 'NorthWest', 'SouthEast', 'SouthWest'] as const;
-type Gesture = 'Move' | typeof resizeHandles[number];
+export const resizeHandles = [
+  'North',
+  'South',
+  'East',
+  'West',
+  'NorthEast',
+  'NorthWest',
+  'SouthEast',
+  'SouthWest',
+] as const;
+type Gesture = 'Move' | (typeof resizeHandles)[number];
 
 function monitorKey(monitor: Monitor) {
   return monitor.name ?? `${monitor.position.x},${monitor.position.y}`;
@@ -26,14 +53,18 @@ function monitorBounds(monitor: Monitor) {
   const { scaleFactor, workArea } = monitor;
   const width = workArea.size.width / scaleFactor;
   const height = workArea.size.height / scaleFactor;
-  return { width, height, maxHeight: Math.floor(height * .7) };
+  return { width, height, maxHeight: Math.floor(height * 0.7) };
 }
 
 function clamp(value: number, minimum: number, maximum: number) {
   return Math.min(Math.max(value, minimum), maximum);
 }
 
-export function startPanelGesture(event: PointerEvent<HTMLElement>, direction: Gesture, report: (error: unknown) => void) {
+export function startPanelGesture(
+  event: PointerEvent<HTMLElement>,
+  direction: Gesture,
+  report: (error: unknown) => void,
+) {
   if (event.button !== 0 || !event.isPrimary) return;
   event.preventDefault();
   const target = event.currentTarget;
@@ -50,7 +81,11 @@ export function startPanelGesture(event: PointerEvent<HTMLElement>, direction: G
     pending = { x: event.screenX - start.x, y: event.screenY - start.y };
     if (applying) return;
     applying = true;
-    void apply().catch(report).finally(() => { applying = false; });
+    void apply()
+      .catch(report)
+      .finally(() => {
+        applying = false;
+      });
   }
 
   async function apply() {
@@ -62,7 +97,9 @@ export function startPanelGesture(event: PointerEvent<HTMLElement>, direction: G
       const delta = pending;
       pending = undefined;
       if (direction === 'Move') {
-        await window.setPosition(new PhysicalPosition(position.x + Math.round(delta.x * scale), position.y + Math.round(delta.y * scale)));
+        await window.setPosition(
+          new PhysicalPosition(position.x + Math.round(delta.x * scale), position.y + Math.round(delta.y * scale)),
+        );
         continue;
       }
       const width = size.width / scale;
@@ -75,10 +112,12 @@ export function startPanelGesture(event: PointerEvent<HTMLElement>, direction: G
       const nextHeight = clamp(height + vertical, minimumHeight, bounds.maxHeight);
       await window.setSize(new LogicalSize(nextWidth, nextHeight));
       if (left || top) {
-        await window.setPosition(new PhysicalPosition(
-          position.x + (left ? Math.round((width - nextWidth) * scale) : 0),
-          position.y + (top ? Math.round((height - nextHeight) * scale) : 0),
-        ));
+        await window.setPosition(
+          new PhysicalPosition(
+            position.x + (left ? Math.round((width - nextWidth) * scale) : 0),
+            position.y + (top ? Math.round((height - nextHeight) * scale) : 0),
+          ),
+        );
       }
     }
   }
@@ -99,6 +138,8 @@ export async function connectPanel(signal: AbortSignal, report: (error: unknown)
   let preferences: Preferences = { ...defaultAppearance, display: null, layouts: {} };
   let lastTopology = '';
   let contentHeight = minimumHeight;
+  let layoutMode = 'standard';
+  const minHeight = () => (layoutMode === 'standard' ? minimumHeight : layoutMode === 'focus' ? 130 : 180);
   let unexpandedHeight: number | null = null;
   let suppressGeometryUntil = 0;
   let geometryTimer = 0;
@@ -106,9 +147,11 @@ export async function connectPanel(signal: AbortSignal, report: (error: unknown)
   let observing = false;
 
   function schedule(operation: () => Promise<void>) {
-    queue = queue.then(async () => {
-      if (!signal.aborted) await operation();
-    }).catch(report);
+    queue = queue
+      .then(async () => {
+        if (!signal.aborted) await operation();
+      })
+      .catch(report);
     return queue;
   }
 
@@ -121,7 +164,7 @@ export async function connectPanel(signal: AbortSignal, report: (error: unknown)
     const maxWidth = Math.floor(monitor.workArea.size.width / monitor.scaleFactor);
     await window.setSizeConstraints({
       minWidth: Math.min(minimumWidth, maxWidth),
-      minHeight: Math.min(minimumHeight, maxHeight),
+      minHeight: Math.min(minHeight(), maxHeight),
       maxHeight,
       maxWidth,
     });
@@ -132,14 +175,20 @@ export async function connectPanel(signal: AbortSignal, report: (error: unknown)
     const bounds = monitorBounds(monitor);
     const saved = preferences.layouts[monitorKey(monitor)];
     const width = clamp(saved?.width ?? defaultWidth, minimumWidth, bounds.width);
-    const height = clamp(Math.max(saved?.height ?? minimumHeight, contentHeight), minimumHeight, bounds.maxHeight);
+    const height = clamp(
+      Math.max(layoutMode === 'standard' ? (saved?.height ?? minimumHeight) : 0, contentHeight),
+      minHeight(),
+      bounds.maxHeight,
+    );
     const left = clamp(saved?.left ?? bounds.width - width - 22, 0, bounds.width - width);
     const top = clamp(saved?.top ?? 22, 0, bounds.height - height);
     const { scaleFactor: scale, workArea } = monitor;
-    await window.setPosition(new PhysicalPosition(
-      workArea.position.x + Math.round(left * scale),
-      workArea.position.y + Math.round(top * scale),
-    ));
+    await window.setPosition(
+      new PhysicalPosition(
+        workArea.position.x + Math.round(left * scale),
+        workArea.position.y + Math.round(top * scale),
+      ),
+    );
     await constrain(monitor);
     await window.setSize(new LogicalSize(width, height));
     unexpandedHeight = null;
@@ -152,13 +201,15 @@ export async function connectPanel(signal: AbortSignal, report: (error: unknown)
       return false;
     }
     if (await window.isMinimized()) return false;
-    const topology = JSON.stringify([...displays]
-      .sort((left, right) => monitorKey(left).localeCompare(monitorKey(right)))
-      .map((display) => [monitorKey(display), display.workArea, display.scaleFactor]));
+    const topology = JSON.stringify(
+      [...displays]
+        .sort((left, right) => monitorKey(left).localeCompare(monitorKey(right)))
+        .map((display) => [monitorKey(display), display.workArea, display.scaleFactor]),
+    );
     if (topology === lastTopology) return true;
     lastTopology = '';
     const preferred = displays.find((display) => monitorKey(display) === preferences.display);
-    const screen = preferred ?? await primaryMonitor() ?? displays[0];
+    const screen = preferred ?? (await primaryMonitor()) ?? displays[0];
     await restore(screen);
     lastTopology = topology;
     return false;
@@ -166,7 +217,7 @@ export async function connectPanel(signal: AbortSignal, report: (error: unknown)
 
   async function saveGeometry() {
     const monitor = await currentMonitor();
-    if (!monitor || await window.isMinimized()) return;
+    if (!monitor || (await window.isMinimized())) return;
     const display = monitorKey(monitor);
     if (preferences.display !== display) {
       await constrain(monitor);
@@ -183,7 +234,10 @@ export async function connectPanel(signal: AbortSignal, report: (error: unknown)
       left: (position.x - monitor.workArea.position.x) / scale,
       top: (position.y - monitor.workArea.position.y) / scale,
       width: size.width / scale,
-      height: unexpandedHeight ?? size.height / scale,
+      height:
+        layoutMode === 'standard'
+          ? (unexpandedHeight ?? size.height / scale)
+          : (preferences.layouts[display]?.height ?? minimumHeight),
     };
     preferences = { ...preferences, display, layouts: { ...preferences.layouts, [display]: layout } };
     await persist();
@@ -208,18 +262,33 @@ export async function connectPanel(signal: AbortSignal, report: (error: unknown)
   if (signal.aborted) return;
 
   const cleanup: Array<() => void> = [];
-  signal.addEventListener('abort', () => {
-    globalThis.clearTimeout(geometryTimer);
-    for (const release of cleanup) release();
-  }, { once: true });
+  signal.addEventListener(
+    'abort',
+    () => {
+      globalThis.clearTimeout(geometryTimer);
+      for (const release of cleanup) release();
+    },
+    { once: true },
+  );
 
   try {
-    for (const register of [window.onMoved.bind(window), window.onResized.bind(window), window.onScaleChanged.bind(window)]) {
+    for (const register of [
+      window.onMoved.bind(window),
+      window.onResized.bind(window),
+      window.onScaleChanged.bind(window),
+    ]) {
       const release = await register(geometryChanged);
-      if (signal.aborted) { release(); return; }
+      if (signal.aborted) {
+        release();
+        return;
+      }
       cleanup.push(release);
     }
-    const interval = globalThis.setInterval(() => { void schedule(async () => { await checkDisplays(); }); }, 2500);
+    const interval = globalThis.setInterval(() => {
+      void schedule(async () => {
+        await checkDisplays();
+      });
+    }, 2500);
     cleanup.push(() => globalThis.clearInterval(interval));
     observing = true;
     await checkDisplays();
@@ -237,15 +306,20 @@ export async function connectPanel(signal: AbortSignal, report: (error: unknown)
         await persist();
       });
     },
-    fit(height: number) {
-      if (contentHeight === height) return;
+    fit(height: number, mode = 'standard') {
+      if (contentHeight === height && layoutMode === mode) return;
+      const changed = mode !== layoutMode;
+      layoutMode = mode;
+      if (changed) unexpandedHeight = null;
       contentHeight = height;
       void schedule(async () => {
         const monitor = await currentMonitor();
-        if (!monitor || unexpandedHeight !== null || await window.isMinimized()) return;
+        if (!monitor || unexpandedHeight !== null || (await window.isMinimized())) return;
         const size = (await window.innerSize()).toLogical(monitor.scaleFactor);
-        const manual = preferences.layouts[monitorKey(monitor)]?.height ?? minimumHeight;
-        const desired = clamp(Math.max(manual, contentHeight), minimumHeight, monitorBounds(monitor).maxHeight);
+        if (changed) await constrain(monitor);
+        const manual =
+          layoutMode === 'standard' ? (preferences.layouts[monitorKey(monitor)]?.height ?? minimumHeight) : minHeight();
+        const desired = clamp(Math.max(manual, contentHeight), minHeight(), monitorBounds(monitor).maxHeight);
         if (Math.abs(size.height - desired) < 1) return;
         suppressGeometryUntil = performance.now() + 350;
         await window.setSize(new LogicalSize(size.width, desired));
@@ -257,7 +331,8 @@ export async function connectPanel(signal: AbortSignal, report: (error: unknown)
         if (!monitor) return;
         const size = (await window.innerSize()).toLogical(monitor.scaleFactor);
         const maxHeight = monitorBounds(monitor).maxHeight;
-        const target = unexpandedHeight === null ? maxHeight : Math.min(maxHeight, Math.max(contentHeight, unexpandedHeight));
+        const target =
+          unexpandedHeight === null ? maxHeight : Math.min(maxHeight, Math.max(contentHeight, unexpandedHeight));
         const top = (await window.outerPosition()).y;
         const bottom = monitor.workArea.position.y + monitor.workArea.size.height;
         const overflow = Math.max(0, Math.round(top + target * monitor.scaleFactor - bottom));

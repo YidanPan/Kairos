@@ -203,6 +203,7 @@ export function ReminderHub({ active, open, onOpenChange, onShowTasks, openTask,
     };
     refresh();
     const updates = listen('kairos-reminders', refresh);
+    window.addEventListener('kairos-task-changed', refresh);
     const receiveActions = () => {
       if (!mounted) return;
       void invoke<NotificationAction[]>('pending_notification_actions').then((actions) => {
@@ -224,7 +225,7 @@ export function ReminderHub({ active, open, onOpenChange, onShowTasks, openTask,
     };
     const activation = listen('kairos-notification-action', receiveActions);
     void activation.then(receiveActions, () => undefined);
-    return () => { mounted = false; for (const listener of [updates, activation]) void listener.then((unlisten) => unlisten(), () => undefined); };
+    return () => { mounted = false; window.removeEventListener('kairos-task-changed',refresh); for (const listener of [updates, activation]) void listener.then((unlisten) => unlisten(), () => undefined); };
   }, [onOpenChange, onShowTasks, openTask]);
 
   async function save(action: Action) {

@@ -26,13 +26,25 @@ INSERT INTO main.task_schedule_history (task_id,previous_date,next_date,changed_
 SELECT task_id,previous_date,next_date,changed_at,automatic FROM incoming.task_schedule_history
 WHERE task_id IN (SELECT id FROM added_tasks);
 
+-- Reconnect a purged completion when restoring the task it belonged to.
+UPDATE main.task_completions AS current SET task_id=current.task_key
+WHERE current.task_id IS NULL AND current.task_key IN (SELECT id FROM added_tasks)
+AND EXISTS (
+    SELECT 1 FROM incoming.task_completions event
+    WHERE event.task_id=current.task_key AND event.completed_at=current.completed_at
+      AND event.planned_on IS current.planned_on AND event.restored_at IS current.restored_at
+);
+
 INSERT INTO main.task_completions (task_id,completed_at,planned_on,restored_at,task_key)
-SELECT event.task_id,event.completed_at,event.planned_on,event.restored_at,event.task_key FROM incoming.task_completions event
-WHERE event.task_id IN (SELECT id FROM added_tasks) OR (event.task_id IS NULL AND NOT EXISTS (
+SELECT event.task_id,event.completed_at,event.planned_on,event.restored_at,event.task_key
+FROM incoming.task_completions event
+WHERE (event.task_id IN (SELECT id FROM added_tasks)
+    OR (event.task_id IS NULL AND NOT EXISTS (SELECT 1 FROM main.tasks WHERE id=event.task_key)))
+AND NOT EXISTS (
     SELECT 1 FROM main.task_completions current
     WHERE current.task_key IS event.task_key AND current.completed_at=event.completed_at
     AND current.planned_on IS event.planned_on AND current.restored_at IS event.restored_at
-));
+);
 
 INSERT INTO main.task_alert_preferences
 SELECT * FROM incoming.task_alert_preferences WHERE task_id IN (SELECT id FROM added_tasks);

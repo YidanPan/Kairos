@@ -23,7 +23,7 @@ pub struct Offer {
 
 #[derive(Serialize)]
 #[serde(tag = "event", content = "data", rename_all_fields = "camelCase")]
-pub enum Progress {
+pub enum DownloadEvent {
     Started { content_length: Option<u64> },
     Progress { chunk_length: usize },
     Finished,
@@ -70,7 +70,7 @@ pub async fn discard_update(state: State<'_, Session>) -> Result<(), String> {
 #[tauri::command]
 pub async fn download_update(
     state: State<'_, Session>,
-    on_event: Channel<Progress>,
+    on_event: Channel<DownloadEvent>,
 ) -> Result<(), String> {
     let mut pending = state.0.lock().await;
     let candidate = pending.as_mut().ok_or("Check for updates first.")?;
@@ -84,12 +84,12 @@ pub async fn download_update(
                 |chunk_length, content_length| {
                     if !started {
                         started = true;
-                        let _ = on_event.send(Progress::Started { content_length });
+                        let _ = on_event.send(DownloadEvent::Started { content_length });
                     }
-                    let _ = on_event.send(Progress::Progress { chunk_length });
+                    let _ = on_event.send(DownloadEvent::Progress { chunk_length });
                 },
                 || {
-                    let _ = on_event.send(Progress::Finished);
+                    let _ = on_event.send(DownloadEvent::Finished);
                 },
             )
             .await
@@ -99,7 +99,7 @@ pub async fn download_update(
 }
 
 #[tauri::command]
-pub async fn install_update(state: State<'_, Session>) -> Result<(), String> {
+pub async fn install_update(app: AppHandle, state: State<'_, Session>) -> Result<(), String> {
     let candidate = state
         .0
         .lock()
@@ -109,6 +109,17 @@ pub async fn install_update(state: State<'_, Session>) -> Result<(), String> {
     let bytes = candidate
         .bytes
         .ok_or("Download and verify the update first.")?;
+    #[cfg(windows)]
+    let _ = app;
+    // Windows NSIS performs its own verified snapshot before replacing any files.
+    #[cfg(target_os = "macos")]
+    {
+        use tauri::Manager;
+        let data = app.path().app_data_dir().map_err(|e| e.to_string())?;
+        tauri::async_runtime::spawn_blocking(move || crate::backup::before_change(&data))
+            .await
+            .map_err(|e| e.to_string())??;
+    }
     tauri::async_runtime::spawn_blocking(move || candidate.update.install(bytes))
         .await
         .map_err(|error| error.to_string())?

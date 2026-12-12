@@ -126,3 +126,11 @@ export function createUpdateController(api: Updater) {
     check, later, install, restart, restartLater,
   };
 }
+
+// The caller opts in. A scheduled check never installs or downloads an update.
+export function scheduleChecks(check: () => Promise<void>, clock: Pick<Window,'setInterval'|'clearInterval'>) {
+  const run = () => { void check(); };
+  run();
+  const id = clock.setInterval(run, 24 * 60 * 60 * 1000);
+  return () => clock.clearInterval(id);
+}

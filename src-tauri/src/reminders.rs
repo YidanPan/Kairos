@@ -59,13 +59,17 @@ pub struct Preferences {
     sound: Sound,
 }
 
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[cfg_attr(test, ts(rename = "ReminderRule"))]
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
-enum Rule {
+pub(crate) enum Rule {
     Offset { minutes: u16 },
     Custom { at: String },
 }
 
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[cfg_attr(test, ts(rename = "TaskReminderPreferences"))]
 #[derive(Debug, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct TaskPreferences {
@@ -564,6 +568,7 @@ fn activated(app: AppHandle, notice: Notice, action: &str) {
                         id: notice.task_id,
                         completed: true,
                     }),
+                    None,
                 )
                 .await
                 .is_ok()

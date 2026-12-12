@@ -4,6 +4,29 @@ This file records notable changes to Kairos. It follows [Keep a Changelog 1.1.0]
 
 ## Unreleased
 
+## [1.1.0] - 2026-12-12
+
+### In-app updates and planning
+
+- In Kairos 1.0.1, open Settings → App Updates → Check for Updates and choose Download and Install. In 1.1.0 you can enable automatic checks at startup and every 24 hours. The panel shows a new release when available. Downloads and installation still require confirmation.
+- Try quick entry, a 24-hour deadline preview, compact and focus layouts, batch rescheduling and undo for recent completions.
+- See 28 days of activity and plan completion. Archived lists now load one page at a time. Merging a backup after permanently deleting a task preserves completion counts.
+- Exchange active tasks as JSON, CSV, Markdown or iCalendar. Password-protected exports and manual shared-folder merges are available in Data and backups. Merges add missing tasks only. Local databases and automatic backups remain unencrypted.
+
+### Upgrade notes
+
+Back up before upgrading. The app saves a local pre-upgrade snapshot before migrating to schema 9. Older builds cannot open the upgraded file. Users of the 1.0.0 previews need to install the stable version manually once.
+
+### 中文说明
+
+1.0.1 用户可在「设置 → 应用更新 → 检查更新」中选择下载并安装。升级至 1.1.0 后，可开启启动时和每 24 小时自动检查，发现新版时主面板会提示。下载和安装仍需确认。
+
+- 支持快速录入、临近截止提醒、紧凑和专注模式、批量改期及完成撤销。
+- 增加近 28 天统计和历史分页，修复从备份合并已永久删除的任务后完成次数异常的问题。
+- 支持任务文件、日历、手动加密导出及共享文件夹合并。共享合并只补入缺失任务，不传播修改和删除。本机数据库和自动备份仍为明文。
+
+升级前请备份。数据库迁移至版本 9 前会另存本地快照，旧版无法直接打开升级后的数据库。1.0.0 预览版用户需手动安装一次稳定版。
+
 ## [1.0.1]
 
 This stable candidate brings the existing dual-platform desktop features to the public release track. The earlier 1.0.0 draft is retained as a separate baseline.

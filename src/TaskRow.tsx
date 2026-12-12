@@ -1,0 +1,153 @@
+import { priorityKeys } from './i18n/taskLabels.js';
+import { useI18n } from './i18n/context.js';
+import { isOverdue, localDay, priorities, taskStatus } from './taskModel';
+import type { Category, Priority, Section, Subtask, Task } from './taskModel';
+import { shiftDay } from './planning';
+
+export function TaskRow({
+  task,
+  category,
+  subtasks,
+  now,
+  manual,
+  onOpen,
+  onToggle,
+  onDrop,
+  onMove,
+  onPlan,
+  onFocus,
+  onPriority,
+  section,
+}: {
+  onPriority: (value: Priority) => void;
+  section?: Section;
+  onPlan: () => void;
+  onFocus: () => void;
+  task: Task;
+  category?: Category;
+  subtasks: Subtask[];
+  now: Date;
+  manual: boolean;
+  onOpen: () => void;
+  onToggle: () => void;
+  onDrop: (id: string) => void;
+  onMove: (offset: number) => void;
+}) {
+  const { t, locale, calendar } = useI18n();
+  const zh = locale === 'zh-CN';
+  const readableDate = (value: string | null) => (value ? calendar(value) : '');
+  const status = taskStatus(task, now);
+  const date =
+    task.dueDate === localDay(now) && !isOverdue(task, now)
+      ? (task.dueTime ?? '23:59')
+      : section === 'Upcoming'
+        ? task.scheduledDate === shiftDay(now, 1)
+          ? t('tomorrow')
+          : readableDate(task.scheduledDate)
+        : task.dueDate && !status
+          ? readableDate(task.dueDate)
+          : '';
+  return (
+    <li
+      className="task-row"
+      data-priority={task.priority}
+      draggable={manual}
+      onDragStart={(event) => {
+        event.dataTransfer.setData('text/plain', task.id);
+        event.dataTransfer.effectAllowed = 'move';
+      }}
+      onDragOver={(event) => {
+        if (manual) event.preventDefault();
+      }}
+      onDrop={(event) => {
+        if (!manual) return;
+        event.preventDefault();
+        onDrop(event.dataTransfer.getData('text/plain'));
+      }}
+    >
+      <input
+        className="task-check"
+        type="checkbox"
+        checked={Boolean(task.completedAt)}
+        aria-label={`${task.completedAt ? t('restore') : t('complete')} ${task.title}`}
+        onChange={onToggle}
+      />
+      <button type="button" className="task-title" onClick={onOpen}>
+        {task.title}
+      </button>
+      <div className="task-indicators">
+        {date && <span className="task-state">{date}</span>}
+        {status && (
+          <span className="task-state" data-overdue={isOverdue(task, now)}>
+            {status.kind === 'rescheduled'
+              ? t('rescheduled')
+              : status.days > 0
+                ? t('overdueDays', { count: status.days })
+                : t('overdue')}
+          </span>
+        )}
+        {subtasks.length > 0 && (
+          <span className="task-state" aria-label={t('subtaskProgress')}>
+            {subtasks.filter((item) => item.completedAt).length}/{subtasks.length}
+          </span>
+        )}
+      </div>
+      {manual && (
+        <div className="task-reorder">
+          <button
+            type="button"
+            aria-label={zh ? `上移 ${task.title}` : `Move ${task.title} up`}
+            onClick={() => onMove(-1)}
+          >
+            ↑
+          </button>
+          <button
+            type="button"
+            aria-label={zh ? `下移 ${task.title}` : `Move ${task.title} down`}
+            onClick={() => onMove(1)}
+          >
+            ↓
+          </button>
+        </div>
+      )}
+      <div className="row-actions">
+        <select
+          aria-label={t('priority')}
+          value={task.priority}
+          onChange={(e) => onPriority(e.target.value as Priority)}
+        >
+          {priorities.map((key) => (
+            <option key={key} value={key}>
+              {t(priorityKeys[key])}
+            </option>
+          ))}
+        </select>
+        <button type="button" aria-label={t('reschedule')} title={t('reschedule')} onClick={onPlan}>
+          ↗
+        </button>
+        <button type="button" aria-label={t('focus')} title={t('focus')} onClick={onFocus}>
+          ◎
+        </button>
+      </div>
+      <div className="task-metadata">
+        <span data-priority={task.priority}>{t(priorityKeys[task.priority])}</span>
+        {category && (
+          <span>
+            <i className="category-dot" style={{ backgroundColor: category.color }} />
+            {category.name}
+          </span>
+        )}
+        {task.scheduledDate && (
+          <span>
+            {t('scheduled')} {readableDate(task.scheduledDate)}
+          </span>
+        )}
+        {task.dueDate && (
+          <span>
+            {t('due')} {readableDate(task.dueDate)} · {task.dueTime ?? '23:59'}
+          </span>
+        )}
+      </div>
+    </li>
+  );
+}

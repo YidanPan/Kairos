@@ -1,0 +1,101 @@
+import assert from 'node:assert/strict';
+import { chromium } from '../tmp/browser-tools/node_modules/playwright/index.mjs';
+import { build } from 'esbuild';
+const result = await build({
+  entryPoints: ['src/main.tsx'],
+  bundle: true,
+  loader:{'.woff2':'dataurl'},
+  write: false,
+  outdir: 'tmp/ui',
+  format: 'iife',
+  jsx: 'automatic',
+  define: { 'import.meta.env.DEV': 'true', 'process.env.NODE_ENV': '"production"' },
+});
+const js = result.outputFiles.find((f) => f.path.endsWith('.js')).text;
+const css = result.outputFiles.find((f) => f.path.endsWith('.css')).text;
+const browser = await chromium.launch({ headless: true });
+try {
+  const p = await browser.newPage({ locale:'en-US',viewport: { width: 440, height: 625 } });
+  p.setDefaultTimeout(12000);
+  const errors = [];
+  p.on('pageerror', (e) => errors.push(e.message));
+  p.on('console', (e) => {
+    if (e.type() === 'error') errors.push(e.text().slice(0, 200));
+  });
+  const btn = (name) => p.getByRole('button', { name, exact: true });
+  const click = async (name) => btn(name).click();
+  const snap = async (name) => p.screenshot({ path: 'tmp/' + name + '.png' });
+  await p.route('http://127.0.0.1:5197/**', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'text/html; charset=utf-8',
+      body:
+        '<!doctype html><style>' +
+        css +
+        '</style><div id="root"></div><script>' +
+        js.replaceAll('</script', '<\\/script') +
+        '</script>',
+    });
+  });
+  await p.goto('http://127.0.0.1:5197/?demo');
+  await p.locator('.task-row').first().waitFor();
+  p.setDefaultTimeout(8000);
+  await snap('home');
+  assert.match(await p.locator('.workspace-summary time').innerText(), /[a-z]+day/i);
+  const firstRow = p.locator('.task-row').first();
+  await firstRow.hover();
+  await firstRow.getByLabel('Priority', { exact: true }).selectOption('low');
+  await p.locator('.task-row[data-priority="low"]').first().waitFor();
+  await click('Filter');
+  await p.getByLabel('Filter by priority').selectOption('low');
+  await click('Done');
+  await click('New task');
+  await p.getByLabel('New task title').fill('明天下午三点组会 #科研');
+  await snap('add');
+  await click('Add');
+  await p.getByText('Added outside this view').waitFor();
+  await btn('Clear all').first().click();
+  await click('View');
+  await p.getByLabel('Task title', { exact: true }).fill('Team meeting');
+  await p.keyboard.press('Control+Enter');
+  await btn('Team meeting').waitFor();
+  await p.getByRole('checkbox', { name: 'Complete Team meeting' }).click();
+  await click('Undo');
+  await btn('Team meeting').waitFor();
+  await p.getByText('Plan carried tasks').click();
+  await click('Tomorrow');
+  await click('More');
+  await click('Statistics');
+  await p.getByText('Last 28 days').waitFor();
+  await snap('stats');
+  await click('Close dialog');
+  await p.getByLabel('Panel layout').selectOption('compact');
+  await p.setViewportSize({ width: 320, height: 210 });
+  await snap('compact');
+  await p.getByLabel('Panel layout').selectOption('focus');
+  await snap('focus');
+  await p.getByLabel('Panel layout').selectOption('standard');
+  await p.setViewportSize({ width: 320, height: 580 });
+  await click('Settings');
+  await p.locator('.language-settings select').selectOption('zh-CN');
+  await p.reload();
+  await p.getByText('修改论文摘要').waitFor();
+  await p.mouse.move(1, 1);
+  await p.setViewportSize({ width: 360, height: 624 });
+  await snap('zh');
+  await p.emulateMedia({ colorScheme: 'dark' });
+  await p.setViewportSize({ width: 320, height: 580 });
+  await p.locator('.panel[data-theme=dark]').waitFor();
+  await p.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
+  await snap('zhdark');
+  assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  await click('设置');
+  await snap('zhsettings');
+  assert.deepEqual(errors, []);
+  console.log('smoke passed');
+} catch (e) {
+  console.error(e);
+  process.exitCode = 1;
+} finally {
+  await browser.close();
+}

@@ -17,7 +17,9 @@ use tempfile::{NamedTempFile, TempDir};
 
 use crate::{integration, reminders, storage};
 
+mod portable;
 mod restore;
+static AUTO_ERROR: Mutex<Option<String>> = Mutex::new(None);
 #[cfg(test)]
 mod tests;
 #[cfg(windows)]
@@ -44,6 +46,7 @@ pub struct BackupStatus {
     directory: PathBuf,
     custom_directory: bool,
     backups: Vec<BackupFile>,
+    auto_error: Option<String>,
 }
 
 #[derive(Clone, Copy, Deserialize)]
@@ -66,6 +69,7 @@ pub struct RestorePreview {
 struct Prepared {
     id: String,
     staging: TempDir,
+    sync: Option<(PathBuf, Option<Vec<u8>>)>,
 }
 
 #[derive(Default)]
@@ -286,6 +290,12 @@ fn save_error(stage: &str, reason: io::Error) -> BackupFailure {
     BackupFailure(BackupStage::Save, format!("{stage}: {reason}"))
 }
 
+// Called by storage::open, which can itself be called while BACKUP_LOCK is held.
+// Keep the rollback copy local, outside automatic backup rotation.
+pub(crate) fn before_migration(source: &Connection, data: &Path) -> Result<()> {
+    snapshot(source, &data.join("pre-upgrade").join(backup_name()), false)
+}
+
 fn create_in_folder(data: &Path, folder: &Path) -> Result<PathBuf> {
     let destination = folder.join(backup_name());
     snapshot(
@@ -315,6 +325,7 @@ fn status(data: &Path) -> Result<BackupStatus> {
     Ok(BackupStatus {
         database: data.join(storage::FILE_NAME),
         backups: list_backups(&directory)?,
+        auto_error: AUTO_ERROR.lock().map_err(error)?.clone(),
         directory,
         custom_directory: setting.is_some(),
     })
@@ -340,6 +351,9 @@ pub fn start(app: &AppHandle) {
             }
             Ok(())
         });
+        if let Ok(mut last) = AUTO_ERROR.lock() {
+            *last = attempt.as_ref().err().cloned();
+        }
         if let Err(reason) = attempt {
             eprintln!("Kairos automatic backup: {reason}");
         }
@@ -564,6 +578,7 @@ fn stage(data: &Path, source: &Path) -> Result<(Prepared, RestorePreview)> {
         Prepared {
             id: id.clone(),
             staging,
+            sync: None,
         },
         RestorePreview {
             id,
@@ -594,6 +609,7 @@ fn apply_restore(data: &Path, prepared: &Prepared, mode: RestoreMode) -> Result<
         let result = BackupStatus {
             database: data.join(storage::FILE_NAME),
             backups: list_backups(&directory)?,
+            auto_error: AUTO_ERROR.lock().map_err(error)?.clone(),
             directory,
             custom_directory: setting.is_some(),
         };
@@ -666,26 +682,35 @@ pub async fn set_backup_directory(app: AppHandle, reset: bool) -> Result<BackupS
 }
 
 #[tauri::command]
-pub async fn export_backup(app: AppHandle) -> Result<bool> {
+pub async fn export_backup(app: AppHandle, password: Option<String>) -> Result<bool> {
     #[cfg(any(windows, target_os = "macos"))]
     {
         use tauri_plugin_dialog::DialogExt;
         let data = app.path().app_data_dir().map_err(error)?;
         tauri::async_runtime::spawn_blocking(move || {
-            let name = backup_name();
+            let ext = if password.is_some() {
+                "kairos"
+            } else {
+                "sqlite3"
+            };
+            let name = backup_name().replace("sqlite3", ext);
             let Some(dest) = app
                 .dialog()
                 .file()
                 .set_file_name(&name)
-                .add_filter(
-                    &crate::language::locale(&app).strings().backup_file,
-                    &["sqlite3"],
-                )
+                .add_filter(&crate::language::locale(&app).strings().backup_file, &[ext])
                 .blocking_save_file()
             else {
                 return Ok(false);
             };
             let dest = dest.into_path().map_err(error)?;
+            let extension = dest
+                .extension()
+                .and_then(|e| e.to_str())
+                .unwrap_or_default();
+            if extension.eq_ignore_ascii_case("kairos") != password.is_some() {
+                return Err(format!("Choose a .{ext} file."));
+            }
             let live = data.join(storage::FILE_NAME);
             let is_storage_sidecar = dest.parent().and_then(|parent| parent.canonicalize().ok())
                 == data.canonicalize().ok()
@@ -706,7 +731,16 @@ pub async fn export_backup(app: AppHandle) -> Result<bool> {
             {
                 return Err("Choose an export file outside the live Kairos database.".into());
             }
-            with_lock(|| snapshot(&read_only(&live)?, &dest, true))?;
+            with_lock(|| {
+                if let Some(password) = password {
+                    let folder = tempfile::tempdir_in(&data).map_err(error)?;
+                    let path = folder.path().join("export.sqlite3");
+                    snapshot(&read_only(&live)?, &path, false)?;
+                    portable::encrypt(&path, &dest, &password)
+                } else {
+                    snapshot(&read_only(&live)?, &dest, true)
+                }
+            })?;
             Ok(true)
         })
         .await
@@ -723,6 +757,7 @@ pub async fn export_backup(app: AppHandle) -> Result<bool> {
 pub async fn preview_restore(
     app: AppHandle,
     name: Option<String>,
+    password: Option<String>,
 ) -> Result<Option<RestorePreview>> {
     let data = app.path().app_data_dir().map_err(error)?;
     tauri::async_runtime::spawn_blocking(move || {
@@ -744,7 +779,14 @@ pub async fn preview_restore(
                     .dialog()
                     .file()
                     .set_title(&text.backup_open)
-                    .add_filter(&text.backup_file, &["sqlite3", "db", "sqlite"])
+                    .add_filter(
+                        &text.backup_file,
+                        if password.is_some() {
+                            &["kairos"][..]
+                        } else {
+                            &["sqlite3", "db", "sqlite"][..]
+                        },
+                    )
                     .blocking_pick_file()
                 else {
                     return Ok(None);
@@ -754,7 +796,19 @@ pub async fn preview_restore(
             #[cfg(not(any(windows, target_os = "macos")))]
             return Err("The import dialog is unavailable on this platform.".into());
         };
-        let (prepared, preview) = with_lock(|| stage(&data, &source))?;
+        let (prepared, mut preview) = with_lock(|| {
+            if let Some(password) = password {
+                let temp = portable::decrypt(&source, &data, &password)?;
+                stage(&data, temp.path())
+            } else {
+                stage(&data, &source)
+            }
+        })?;
+        preview.name = source
+            .file_name()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .into_owned();
         *app.state::<BackupState>().0.lock().map_err(error)? = Some(prepared);
         Ok(Some(preview))
     })
@@ -763,7 +817,12 @@ pub async fn preview_restore(
 }
 
 #[tauri::command]
-pub async fn restore_backup(app: AppHandle, id: String, mode: RestoreMode) -> Result<BackupStatus> {
+pub async fn restore_backup(
+    app: AppHandle,
+    id: String,
+    mode: RestoreMode,
+    password: Option<String>,
+) -> Result<BackupStatus> {
     let data = app.path().app_data_dir().map_err(error)?;
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<BackupState>();
@@ -773,7 +832,34 @@ pub async fn restore_backup(app: AppHandle, id: String, mode: RestoreMode) -> Re
             .map_err(error)?
             .take_if(|entry| entry.id == id)
             .ok_or("Preview this backup again before restoring it.")?;
+        if let Some((path, expected)) = &selected.sync {
+            if !matches!(mode, RestoreMode::Merge)
+                || password.as_deref().is_none_or(|p| p.chars().count() < 10)
+                || fingerprint(path)? != *expected
+            {
+                return Err("Shared file changed. Preview again.".into());
+            }
+            if expected.is_some() {
+                portable::decrypt(path, &data, password.as_deref().unwrap())?;
+            }
+        }
+        let undo = app.state::<crate::tasks::undo::Slot>();
+        let mut last = undo.0.lock().map_err(error)?;
         let result = apply_restore(&data, &selected, mode)?;
+        *last = None;
+        drop(last);
+        if let Some((path, expected)) = &selected.sync {
+            with_lock(|| {
+                let folder = tempfile::tempdir_in(&data).map_err(error)?;
+                let temp = folder.path().join("sync.sqlite3");
+                snapshot(&read_only(&data.join(storage::FILE_NAME))?, &temp, false)?;
+                if fingerprint(path)? != *expected {
+                    return Err("Shared file changed. Preview again.".into());
+                }
+                portable::encrypt(&temp, path, password.as_deref().unwrap())
+            })
+            .map_err(|e| format!("Local merge saved. Shared file not updated. {e}"))?;
+        }
         if matches!(mode, RestoreMode::Replace) {
             reminders::invalidate_callbacks();
             integration::reload_preferences(&app);
@@ -791,4 +877,63 @@ pub fn discard_restore(state: tauri::State<'_, BackupState>, id: String) -> Resu
         *slot = None;
     }
     Ok(())
+}
+
+fn fingerprint(path: &Path) -> Result<Option<Vec<u8>>> {
+    if !path.try_exists().map_err(error)? {
+        return Ok(None);
+    }
+    if path.metadata().map_err(error)?.len() > 256 * 1024 * 1024 + 52 {
+        return Err("Shared file is too large.".into());
+    }
+    Ok(Some(
+        ring::digest::digest(&ring::digest::SHA256, &fs::read(path).map_err(error)?)
+            .as_ref()
+            .to_vec(),
+    ))
+}
+
+fn prepare_sync(data: &Path, folder: &Path, password: &str) -> Result<(Prepared, RestorePreview)> {
+    let path = folder.join("Kairos-Sync.kairos");
+    let stamp = fingerprint(&path)?;
+    let (mut prepared, mut preview) = if stamp.is_some() {
+        let copy = portable::decrypt(&path, data, password)?;
+        stage(data, copy.path())?
+    } else {
+        let blank = tempfile::tempdir_in(data).map_err(error)?;
+        drop(storage::open(blank.path()).map_err(error)?);
+        stage(data, &blank.path().join(storage::FILE_NAME))?
+    };
+    preview.name = path.display().to_string();
+    prepared.sync = Some((path, stamp));
+    Ok((prepared, preview))
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
+#[tauri::command]
+pub async fn preview_sync() -> Result<Option<RestorePreview>> {
+    Err("The folder picker is unavailable on this platform.".into())
+}
+
+#[cfg(any(windows, target_os = "macos"))]
+#[tauri::command]
+pub async fn preview_sync(app: AppHandle, password: String) -> Result<Option<RestorePreview>> {
+    use tauri_plugin_dialog::DialogExt;
+    let data = app.path().app_data_dir().map_err(error)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let Some(folder) = app
+            .dialog()
+            .file()
+            .set_title("Choose your shared Kairos folder")
+            .blocking_pick_folder()
+        else {
+            return Ok(None);
+        };
+        let (prepared, preview) =
+            with_lock(|| prepare_sync(&data, &folder.into_path().map_err(error)?, &password))?;
+        *app.state::<BackupState>().0.lock().map_err(error)? = Some(prepared);
+        Ok(Some(preview))
+    })
+    .await
+    .map_err(error)?
 }

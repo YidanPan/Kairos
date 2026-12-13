@@ -4,6 +4,20 @@ This file records notable changes to Kairos. It follows [Keep a Changelog 1.1.0]
 
 ## Unreleased
 
+## [1.1.1] - 2026-12-13
+
+- Check off a task to strike through its title and slide the row left. The next task moves up. With reduced motion enabled, completed rows disappear immediately.
+- The add button, progress bar and completion checkmark share an indigo accent in light and dark modes.
+- Undo is now beside the add button. The completion banner no longer pushes the list down. Completed tasks remain in your history.
+- On 1.0.1 or 1.1.0, use Settings → App Updates → Check for Updates. Users of 1.0.0 previews need to install a stable version manually once.
+
+### 中文说明
+
+- 勾选任务后，标题划线，整行向左滑出，下方任务自动补位。开启系统的减弱动态效果后，任务直接收起。
+- 新增按钮、进度条和完成勾选统一使用靛紫色，深色模式下使用更明亮的浅紫色。
+- 移除占用整行的完成提示。「撤销」移到顶部加号旁，完成记录仍保存在「已完成」中。
+- 1.0.1 和 1.1.0 用户可在「设置 → 应用更新 → 检查更新」中升级。1.0.0 预览版用户需手动安装一次正式版。
+
 ## [1.1.0] - 2026-12-12
 
 ### In-app updates and planning

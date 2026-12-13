@@ -4,6 +4,23 @@ import { isOverdue, localDay, priorities, taskStatus } from './taskModel';
 import type { Category, Priority, Section, Subtask, Task } from './taskModel';
 import { shiftDay } from './planning';
 
+async function slideOut(row: HTMLLIElement) {
+  if (!row.isConnected || document.hidden || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const height = row.offsetHeight + 'px';
+  const closingHeight = row.parentElement?.childElementCount === 1 ? height : '0px';
+  // The title strikes first. Collapse the measured height only as the row leaves.
+  const exit = row.animate(
+    [
+      { height, minHeight: '0px', transform: 'translateX(0)', opacity: 1, easing: 'cubic-bezier(.45,0,.65,1)' },
+      { height, transform: 'translateX(-48%)', opacity: 0.65, offset: 0.45, easing: 'ease-out' },
+      { height: closingHeight, minHeight: '0px', transform: 'translateX(-100%)', opacity: 0 },
+    ],
+    { delay: 130, duration: 230, fill: 'both' },
+  );
+  await exit.finished.catch(() => undefined);
+  exit.cancel();
+}
+
 export function TaskRow({
   task,
   category,
@@ -11,6 +28,7 @@ export function TaskRow({
   now,
   manual,
   onOpen,
+  completing,
   onToggle,
   onDrop,
   onMove,
@@ -29,7 +47,8 @@ export function TaskRow({
   now: Date;
   manual: boolean;
   onOpen: () => void;
-  onToggle: () => void;
+  completing: boolean;
+  onToggle: (slideOut: () => Promise<void>) => void;
   onDrop: (id: string) => void;
   onMove: (offset: number) => void;
 }) {
@@ -51,7 +70,9 @@ export function TaskRow({
     <li
       className="task-row"
       data-priority={task.priority}
-      draggable={manual}
+      data-completing={completing || undefined}
+      inert={completing}
+      draggable={manual && !completing}
       onDragStart={(event) => {
         event.dataTransfer.setData('text/plain', task.id);
         event.dataTransfer.effectAllowed = 'move';
@@ -68,12 +89,20 @@ export function TaskRow({
       <input
         className="task-check"
         type="checkbox"
-        checked={Boolean(task.completedAt)}
+        checked={completing || Boolean(task.completedAt)}
         aria-label={`${task.completedAt ? t('restore') : t('complete')} ${task.title}`}
-        onChange={onToggle}
+        onChange={(event) => {
+          const row = event.currentTarget.closest('li');
+          if (!row || completing) return;
+          if (event.currentTarget.matches(':focus-visible')) {
+            const adjacent = row.nextElementSibling ?? row.previousElementSibling;
+            adjacent?.querySelector<HTMLInputElement>('.task-check')?.focus({ preventScroll: true });
+          }
+          onToggle(() => slideOut(row));
+        }}
       />
       <button type="button" className="task-title" onClick={onOpen}>
-        {task.title}
+        <span>{task.title}</span>
       </button>
       <div className="task-indicators">
         {date && <span className="task-state">{date}</span>}

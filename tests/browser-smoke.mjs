@@ -37,6 +37,7 @@ try {
         '</script>',
     });
   });
+  await p.emulateMedia({ reducedMotion: 'no-preference' });
   await p.goto('http://127.0.0.1:5197/?demo');
   await p.locator('.task-row').first().waitFor();
   p.setDefaultTimeout(8000);
@@ -59,9 +60,34 @@ try {
   await p.getByLabel('Task title', { exact: true }).fill('Team meeting');
   await p.keyboard.press('Control+Enter');
   await btn('Team meeting').waitFor();
-  await p.getByRole('checkbox', { name: 'Complete Team meeting' }).click();
+  const meeting = p.locator('.task-row').filter({ hasText: 'Team meeting' });
+  const frames = await meeting.evaluate(async (row) => {
+    const start = row.getBoundingClientRect().left;
+    const span = row.querySelector('.task-title span');
+    const samples = [];
+    row.querySelector('.task-check').click();
+    while (row.isConnected && samples.length < 120) {
+      await new Promise(requestAnimationFrame);
+      if (!row.isConnected) break;
+      const x = row.getBoundingClientRect().left - start;
+      samples.push({ x, strike: getComputedStyle(span).backgroundSize });
+    }
+    return samples;
+  });
+  assert(frames.some(({ x, strike }) => x > -30 && strike.startsWith('100%')));
+  assert(frames.some(({ x }) => x < -30));
+  assert(frames.every(({ x }, i) => !i || x <= frames[i - 1].x), 'no flash back after sliding out');
+  assert.equal(await meeting.count(), 0);
+  assert.equal(await p.locator('.task-workspace > .feedback').count(), 0);
+  await p.locator('.workspace-summary').getByRole('button', { name: 'Undo' }).click();
+  await btn('Team meeting').waitFor();
+  await p.emulateMedia({ reducedMotion: 'reduce' });
+  await meeting.locator('.task-check').press('Space');
+  await btn('Undo').waitFor();
+  assert.equal(await meeting.count(), 0);
   await click('Undo');
   await btn('Team meeting').waitFor();
+  await p.emulateMedia({ reducedMotion: 'no-preference' });
   await p.getByText('Plan carried tasks').click();
   await click('Tomorrow');
   await click('More');

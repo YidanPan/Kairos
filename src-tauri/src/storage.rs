@@ -12,6 +12,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/006_statistics.sql"),
     include_str!("../migrations/007_data.sql"),
     include_str!("../migrations/008_notification_activation.sql"),
+    include_str!("../migrations/009_history.sql"),
 ];
 
 #[derive(Debug)]
@@ -19,6 +20,7 @@ pub enum StorageError {
     Directory(std::io::Error),
     Database(rusqlite::Error),
     NewerSchema(u32),
+    Snapshot(String),
 }
 
 impl fmt::Display for StorageError {
@@ -31,6 +33,9 @@ impl fmt::Display for StorageError {
                 formatter,
                 "SQLite could not open or migrate the database ({error})"
             ),
+            Self::Snapshot(reason) => {
+                write!(formatter, "Could not save the pre-upgrade backup. {reason}")
+            }
             Self::NewerSchema(version) => write!(
                 formatter,
                 "Database version {version} requires a newer version of Kairos"
@@ -44,7 +49,7 @@ impl Error for StorageError {
         match self {
             Self::Directory(error) => Some(error),
             Self::Database(error) => Some(error),
-            Self::NewerSchema(_) => None,
+            Self::NewerSchema(_) | Self::Snapshot(_) => None,
         }
     }
 }
@@ -60,8 +65,23 @@ pub fn open(data_dir: &Path) -> Result<Connection, StorageError> {
     let mut connection = Connection::open(data_dir.join(FILE_NAME))?;
     connection.busy_timeout(Duration::from_secs(5))?;
     connection.pragma_update(None, "foreign_keys", true)?;
+    let schema = version(&connection)?;
+    if schema as usize == MIGRATIONS.len() {
+        return Ok(connection);
+    }
+    // Serialize the uncommon upgrade path only. Other workers may have opened
+    // the same database before the first migration finished.
+    static MIGRATION: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _guard = MIGRATION.lock().unwrap_or_else(|e| e.into_inner());
+    let schema = version(&connection)?;
+    if schema as usize == MIGRATIONS.len() {
+        return Ok(connection);
+    }
+    if schema > 0 && (schema as usize) < MIGRATIONS.len() {
+        crate::backup::before_migration(&connection, data_dir).map_err(StorageError::Snapshot)?;
+    }
     let legacy_sound = data_dir.join(NOTIFICATION_SOUND);
-    let legacy_sound = (version(&connection)? < 7)
+    let legacy_sound = (schema < 7)
         .then(|| {
             fs::metadata(&legacy_sound)
                 .ok()
@@ -213,7 +233,11 @@ mod tests {
 
             for _ in 0..2 {
                 let current = open(data).unwrap();
-                assert_eq!(version(&current).unwrap(), 8, "schema {schema}");
+                assert_eq!(
+                    version(&current).unwrap() as usize,
+                    MIGRATIONS.len(),
+                    "schema {schema}"
+                );
                 validate_backup_schema(&current).unwrap();
                 let mut check = current.prepare("PRAGMA foreign_key_check").unwrap();
                 assert!(check.query([]).unwrap().next().unwrap().is_none());
@@ -325,5 +349,63 @@ mod tests {
         assert_eq!(finished, stamp);
         assert_eq!(planned, "2026-11-21");
         assert_eq!(key, "old");
+    }
+
+    #[test]
+    fn upgrade_saves_one_readable_previous_version_and_fails_closed_without_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join(FILE_NAME);
+        let mut old = Connection::open(&path).unwrap();
+        migrate(&mut old, &MIGRATIONS[..8], None).unwrap();
+        old.execute(
+            "INSERT INTO tasks(id,title) VALUES('a','Before upgrade')",
+            [],
+        )
+        .unwrap();
+        drop(old);
+        let folder = dir.path().join("pre-upgrade");
+        fs::write(&folder, b"occupied").unwrap();
+        assert!(matches!(open(dir.path()), Err(StorageError::Snapshot(_))));
+        assert_eq!(version(&Connection::open(&path).unwrap()).unwrap(), 8);
+        fs::remove_file(&folder).unwrap();
+        for _ in 0..2 {
+            assert_eq!(
+                version(&open(dir.path()).unwrap()).unwrap() as usize,
+                MIGRATIONS.len()
+            );
+        }
+        let mut files = fs::read_dir(folder).unwrap();
+        let previous = Connection::open(files.next().unwrap().unwrap().path()).unwrap();
+        assert!(files.next().is_none());
+        assert_eq!(version(&previous).unwrap(), 8);
+        validate_backup_schema(&previous).unwrap();
+        let title: String = previous
+            .query_row("SELECT title FROM tasks WHERE id='a'", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(title, "Before upgrade");
+    }
+
+    #[test]
+    fn upgrade_from_eight_retires_the_old_undone_merge_duplicate_only() {
+        let mut db = Connection::open_in_memory().unwrap();
+        migrate(&mut db, &MIGRATIONS[..8], None).unwrap();
+        db.execute_batch(
+            "INSERT INTO tasks(id,title) VALUES('a','Task');
+        INSERT INTO task_completions(task_key,task_id,completed_at,restored_at) VALUES
+            ('a',NULL,'2026-12-12T05:00:00Z',NULL),
+            ('a','a','2026-12-12T05:00:00Z','2026-12-12T05:05:00Z'),
+            ('b',NULL,'2026-12-12T05:00:00Z',NULL);",
+        )
+        .unwrap();
+        migrate(&mut db, MIGRATIONS, None).unwrap();
+        let remaining: String = db
+            .query_row(
+                "SELECT group_concat(task_key) FROM task_completions WHERE restored_at IS NULL",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(remaining, "b");
+        validate_backup_schema(&db).unwrap();
     }
 }

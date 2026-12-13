@@ -41,6 +41,7 @@ coverage/
 *.sqlite-*
 *.sqlite3
 *.sqlite3-*
+*.kairos
 backups/
 *.backup
 *.bak

@@ -6,7 +6,8 @@ use serde::Serialize;
 
 use super::{db_error, recurrence::date, BoardResult};
 
-#[derive(Debug, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[derive(Debug, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(super) struct Statistics {
     completed_today: usize,
@@ -15,10 +16,18 @@ pub(super) struct Statistics {
     current_streak: usize,
     best_streak: usize,
     rest_days: Vec<u8>,
+    activity: Vec<Day>,
+    planned: usize,
+    met: usize,
+    deadlines: u32,
+    on_time: u32,
+    carried: u32,
+    categories: Vec<(String, u32)>,
 }
 
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[derive(Debug, Serialize)]
-struct Day {
+pub(super) struct Day {
     date: String,
     completed: usize,
 }
@@ -48,6 +57,27 @@ fn local_date(timestamp: &str) -> Option<NaiveDate> {
 struct PlannedDay {
     required: HashSet<String>,
     skipped: bool,
+}
+
+pub(super) fn summary(tx: &Transaction<'_>, today: NaiveDate) -> rusqlite::Result<Statistics> {
+    // UTC dates on either side cover all local offsets, including DST.
+    let start = (today - Days::new(1)).to_string();
+    let end = (today + Days::new(2)).to_string();
+    let mut stmt = tx.prepare(
+        "SELECT coalesce(task_key,task_id,'completion:'||id),completed_at
+         FROM task_completions WHERE restored_at IS NULL AND completed_at>=?1 AND completed_at<?2",
+    )?;
+    let mut rows = stmt.query([start, end])?;
+    let mut keys = HashSet::new();
+    while let Some(row) = rows.next()? {
+        if local_date(&row.get::<_, String>(1)?) == Some(today) {
+            keys.insert(row.get::<_, String>(0)?);
+        }
+    }
+    Ok(Statistics {
+        completed_today: keys.len(),
+        ..Statistics::default()
+    })
 }
 
 pub(super) fn read(tx: &Transaction<'_>, today: NaiveDate) -> rusqlite::Result<Statistics> {
@@ -153,7 +183,50 @@ pub(super) fn read(tx: &Transaction<'_>, today: NaiveDate) -> rusqlite::Result<S
         })
         .collect();
     let weekly_total = week.iter().map(|day| day.completed).sum();
+    let since = today - Days::new(27);
+    let activity = since
+        .iter_days()
+        .take(28)
+        .map(|day| Day {
+            date: day.to_string(),
+            completed: count(&day),
+        })
+        .collect();
+    let (mut planned, mut met) = (0, 0);
+    for (day, plan) in plans.iter().filter(|(day, _)| **day >= since) {
+        planned += plan.required.len();
+        met += plan
+            .required
+            .iter()
+            .filter(|key| first_completion.get(*key).is_some_and(|end| end <= day))
+            .count();
+    }
+    let range = [since.to_string(), today.to_string()];
+    let (deadlines, on_time) = tx.query_row(
+        "SELECT count(*), coalesce(sum(datetime(completed_at,'localtime') <=
+            due_date || ' ' || coalesce(due_time,'23:59') || ':00'),0)
+         FROM tasks WHERE due_date IS NOT NULL AND date(completed_at,'localtime') BETWEEN ?1 AND ?2",
+        [&range[0], &range[1]], |r| Ok((r.get(0)?, r.get(1)?)),
+    )?;
+    let carried = tx.query_row(
+        "SELECT count(*) FROM task_schedule_history WHERE automatic=1 AND next_date BETWEEN ?1 AND ?2",
+        [&range[0], &range[1]], |r| r.get(0),
+    )?;
+    let mut stmt = tx.prepare(
+        "SELECT coalesce(c.name,''),count(*) FROM tasks t LEFT JOIN categories c ON t.category_id=c.id
+         WHERE date(t.completed_at,'localtime') BETWEEN ?1 AND ?2 GROUP BY c.id ORDER BY count(*) DESC,c.name",
+    )?;
+    let categories = stmt
+        .query_map([&range[0], &range[1]], |r| Ok((r.get(0)?, r.get(1)?)))?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
     Ok(Statistics {
+        activity,
+        planned,
+        met,
+        deadlines,
+        on_time,
+        carried,
+        categories,
         completed_today: count(&today),
         week,
         weekly_total,
@@ -224,6 +297,7 @@ mod tests {
         let today = date("2026-11-22").unwrap();
         let original = read(&tx, today).unwrap();
         assert_eq!(original.rest_days, [5]);
+        assert_eq!(original.carried, 1);
         assert_eq!((original.current_streak, original.best_streak), (1, 1));
         assert_eq!(original.week[0].date, "2026-11-16");
         assert_eq!(original.week[6].date, "2026-11-22");
@@ -254,6 +328,34 @@ mod tests {
                 .unwrap()
                 .rest_days,
             [2, 4, 5]
+        );
+    }
+
+    #[test]
+    fn four_week_statistics_use_local_deadlines_and_exclude_older_completions() {
+        let folder = tempfile::tempdir().unwrap();
+        let mut connection = crate::storage::open(folder.path()).unwrap();
+        let tx = connection.transaction().unwrap();
+        for (id, day) in [
+            ("old", "2026-11-16"),
+            ("early", "2026-11-17"),
+            ("late", "2026-12-14"),
+        ] {
+            task(&tx, id, day, false);
+            finish(&tx, id, day);
+        }
+        tx.execute("UPDATE tasks SET due_date=scheduled_date, due_time=CASE WHEN id='late' THEN '11:59' ELSE '12:01' END", []).unwrap();
+        let today = date("2026-12-14").unwrap();
+        let stats = read(&tx, today).unwrap();
+        assert_eq!((stats.planned, stats.met), (2, 2));
+        assert_eq!((stats.deadlines, stats.on_time), (2, 1));
+        assert_eq!(stats.activity.len(), 28);
+        assert_eq!(stats.activity.first().unwrap().completed, 1);
+        assert_eq!(stats.activity.last().unwrap().completed, 1);
+        assert_eq!(stats.categories, [(String::new(), 2)]);
+        assert_eq!(
+            stats.completed_today,
+            summary(&tx, today).unwrap().completed_today
         );
     }
 

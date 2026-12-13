@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import { createUpdateController } from '../node_modules/.cache/kairos-tests/updateController.js';
+import { createUpdateController, scheduleChecks } from '../node_modules/.cache/kairos-tests/updateController.js';
 
 function setup({ windows = false, available = true } = {}) {
   const calls = [];
@@ -113,4 +113,23 @@ test('Windows hands off to the installer without claiming installation completed
   await updates.restart();
   assert.equal(updates.getSnapshot().stage, 'installing');
   assert.deepEqual(calls, ['check', 'download', 'install']);
+});
+
+test('automatic polling checks immediately and daily, never downloads, and stops on opt-out',async()=>{
+  const {updates,calls}=setup();
+  let tick;
+  const stop=scheduleChecks(updates.check,{
+    setInterval(fn,delay){ assert.equal(delay,86400000); tick=fn; return 9; },
+    clearInterval(id){assert.equal(id,9);tick=undefined;},
+  });
+  await Promise.resolve();
+  assert.equal(updates.getSnapshot().stage,'available');
+  tick();
+  assert.deepEqual(calls,['check']);
+  await updates.later();
+  tick();
+  await Promise.resolve();
+  assert.deepEqual(calls,['check','release','check']);
+  stop();
+  assert.equal(tick,undefined);
 });

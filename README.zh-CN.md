@@ -62,9 +62,9 @@
 
 稳定版公开发布后，安装包和 SHA-256 校验文件会出现在发布页。 [GitHub Releases](https://github.com/YidanPan/Kairos/releases)
 
-**Windows 11 x64。** 1.0.1 使用 `Kairos_1.0.1_x64-setup.exe`。核对哈希后，在「下载」文件夹中双击并按当前用户安装向导操作。NSIS 安装包没有 Authenticode 发布者签名，可能出现 SmartScreen 提示。缺少 WebView2 时，安装程序会联网下载。 [Windows 安装指南](docs/auto-updater/INSTALLATION.md#windows-x64)
+**Windows 11 x64。** 1.1.0 使用 `Kairos_1.1.0_x64-setup.exe`。核对哈希后，在「下载」文件夹中双击并按当前用户安装向导操作。NSIS 安装包没有 Authenticode 发布者签名，可能出现 SmartScreen 提示。缺少 WebView2 时，安装程序会联网下载。 [Windows 安装指南](docs/auto-updater/INSTALLATION.md#windows-x64)
 
-**Apple Silicon · macOS 12 或更新版本。** 1.0.1 使用 `Kairos_1.0.1_aarch64.dmg`。核对哈希后打开 DMG，将 Kairos 拖入「应用程序」。App 使用 Ad-hoc 签名，没有 Developer ID 签名，也未经 Apple 公证。首次打开时可能出现 Gatekeeper 提示。 [macOS 安装指南](docs/auto-updater/INSTALLATION.md#apple-silicon-macos)
+**Apple Silicon · macOS 12 或更新版本。** 1.1.0 使用 `Kairos_1.1.0_aarch64.dmg`。核对哈希后打开 DMG，将 Kairos 拖入「应用程序」。App 使用 Ad-hoc 签名，没有 Developer ID 签名，也未经 Apple 公证。首次打开时可能出现 Gatekeeper 提示。 [macOS 安装指南](docs/auto-updater/INSTALLATION.md#apple-silicon-macos)
 
 从 1.0.0 预览版升级时，请手动安装稳定版一次。此后可在「设置 → 应用更新 → 检查更新」获取新版。 [升级指南](docs/auto-updater/INSTALLATION.md#upgrade--升级)
 
@@ -108,7 +108,7 @@ Kairos 采用零成本分发。Windows NSIS 安装包没有 Authenticode 签名�
 
 ## 应用更新
 
-使用 1.0.0 预览版的用户需要手动安装首个带应用内更新功能的稳定版。此后可在 **设置 → 应用更新 → 检查更新** 检查更新。Kairos 会显示更新说明，并在确认后才开始下载。更新沿用原有应用标识符和本地数据目录。[更新指南](docs/auto-updater/README.md)
+使用 1.0.0 预览版的用户需要手动安装首个带应用内更新功能的稳定版。此后可在 **设置 → 应用更新 → 检查更新** 检查更新。1.1.0 可选择在启动时和每 24 小时自动检查，发现新版时主面板会提示，确认后才开始下载。[1.1 使用指南](docs/preview-1.1.md)更新沿用原有应用标识符和本地数据目录。[更新指南](docs/auto-updater/README.md)
 
 ## 界面语言
 

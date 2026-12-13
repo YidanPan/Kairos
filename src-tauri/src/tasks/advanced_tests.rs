@@ -416,3 +416,54 @@ fn trash_batch_actions_only_affect_selected_states_and_preserve_completion_recor
     assert_eq!(remaining.tasks[0].id, "active");
     assert_eq!(completed_count(&database), 1);
 }
+
+#[test]
+fn undo_restores_the_original_occurrence_and_only_reopens_auto_checked_children() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut db = storage::open(dir.path()).unwrap();
+    let series = start_series(&mut db);
+    add_subtask(&mut db, "first", "one", "One");
+    add_subtask(&mut db, "first", "two", "Two");
+    apply_today(
+        &mut db,
+        Action::SetSubtaskCompleted {
+            task_id: "first".into(),
+            id: "one".into(),
+            completed: true,
+        },
+    );
+    let now = recurrence::date("2026-11-21")
+        .unwrap()
+        .and_hms_opt(10, 0, 0)
+        .unwrap();
+    let mut slot = None;
+    let view = View::default();
+    let after = execute_board(&mut db, Some(complete("first")), now, &view, &mut slot).unwrap();
+    assert_ne!(active_occurrence(&after, &series).id, "first");
+    let undo = || Action::UndoCompletion { id: "first".into() };
+    let restored = execute_board(&mut db, Some(undo()), now, &view, &mut slot).unwrap();
+    assert_eq!(active_occurrence(&restored, &series).id, "first");
+    assert_eq!(completed_count(&db), 0);
+    assert_eq!(
+        subtask_states(&db, "first"),
+        [("One".into(), true), ("Two".into(), false)]
+    );
+    let after = execute_board(&mut db, Some(complete("first")), now, &view, &mut slot).unwrap();
+    let next = active_occurrence(&after, &series).id.clone();
+    execute_board(
+        &mut db,
+        Some(Action::Edit {
+            id: next.clone(),
+            change: Change::Title("Changed".into()),
+        }),
+        now,
+        &view,
+        &mut slot,
+    )
+    .unwrap();
+    assert!(execute_board(&mut db, Some(undo()), now, &view, &mut slot).is_err());
+    assert_eq!(
+        active_occurrence(&board(&mut db, None, now).unwrap(), &series).id,
+        next
+    );
+}

@@ -1,5 +1,11 @@
 # Development progress
 
+## 1.1.0
+
+The [1.1 guide](preview-1.1.md) covers migration, planning, portable data and updates. The release keeps the 1.0.1 application identity and signed GitHub feed. The task panel now displays update offers, with optional startup and daily checks. Verification includes a v8 migration fixture, completion restoration, scheduling and a simulated updater. The tagged workflow validates signed packages for Windows x64 and Apple Silicon.
+
+## Earlier versions
+
 The records below cover the original Windows development phases and the separate Apple Silicon preview. They describe the revisions tested at the time. The [published previews](https://github.com/YidanPan/Kairos/releases) remain available under their release tags.
 
 | Phase | Status |

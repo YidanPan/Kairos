@@ -41,3 +41,13 @@ export function failureKey(reason: unknown, fallback: Key): Key {
   console.error('Kairos:', reason);
   return fallback;
 }
+
+const labelsByMessage = new Map<string, Key>();
+for (const key of Object.keys(enUS) as Key[]) {
+  const text = enUS[key];
+  if (typeof text === 'string') labelsByMessage.set(text,key);
+}
+export function translateFeedback(t: (key: Key) => string, reason: string) {
+  const key = labelsByMessage.get(reason);
+  return key ? t(key) : reason;
+}

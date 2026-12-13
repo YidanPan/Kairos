@@ -1,7 +1,8 @@
 import { invoke, isTauri } from '@tauri-apps/api/core';
-import type { Board, TaskAction } from './taskModel';
+import type { Board, BoardView, TaskAction } from './taskModel';
 
-export const isDesktop = isTauri();
+export const demo = import.meta.env.DEV && !isTauri() && typeof location !== 'undefined' && location.search === '?demo';
+export const isDesktop = isTauri() || demo;
 export const isMac = navigator.platform.startsWith('Mac');
 
 export function usesPrimaryModifier(event: KeyboardEvent) {
@@ -25,6 +26,7 @@ export interface Behavior {
   windowMode: WindowMode;
   startupPage: StartupPage;
   whitelist: string[];
+  shortcuts: string[];
 }
 
 export interface Integration {
@@ -44,6 +46,6 @@ export function getStorageInfo(): Promise<StorageInfo> {
   return invoke<StorageInfo>('storage_info');
 }
 
-export function taskBoard(action?: TaskAction): Promise<Board> {
-  return invoke<Board>('task_board', { action: action ?? null });
+export function taskBoard(action?: TaskAction, view?: BoardView): Promise<Board> {
+  return invoke<Board>('task_board', { action: action ?? null, view });
 }

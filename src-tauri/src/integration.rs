@@ -38,6 +38,7 @@ pub struct Behavior {
     window_mode: WindowMode,
     startup_page: StartupPage,
     whitelist: Vec<String>,
+    shortcuts: Vec<String>,
 }
 
 #[derive(Default)]
@@ -115,6 +116,9 @@ pub fn integration_status(app: AppHandle) -> Integration {
 
 #[tauri::command]
 pub async fn save_behavior(app: AppHandle, mut preferences: Behavior) -> Result<Behavior, String> {
+    if !valid_shortcuts(&preferences.shortcuts) {
+        return Err("Use five different shortcut letters.".into());
+    }
     preferences.whitelist = normalize_whitelist(preferences.whitelist)?;
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<IntegrationState>();
@@ -140,6 +144,14 @@ pub async fn save_behavior(app: AppHandle, mut preferences: Behavior) -> Result<
     })
     .await
     .map_err(|error| error.to_string())?
+}
+
+fn valid_shortcuts(keys: &[String]) -> bool {
+    keys.is_empty()
+        || (keys.len() == 5
+            && keys.iter().enumerate().all(|(i, k)| {
+                k.len() == 1 && k.as_bytes()[0].is_ascii_uppercase() && !keys[..i].contains(k)
+            }))
 }
 
 fn normalize_whitelist(entries: Vec<String>) -> Result<Vec<String>, String> {
@@ -213,4 +225,17 @@ pub fn show(app: &AppHandle, event: Option<&'static str>) -> Result<(), String> 
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn shortcuts_require_unique_letters_and_support_legacy_defaults() {
+        let letters = |s: &str| s.chars().map(|c| c.to_string()).collect::<Vec<_>>();
+        assert!(super::valid_shortcuts(&[]));
+        assert!(super::valid_shortcuts(&letters("ABCDZ")));
+        for s in ["AAAAA", "ABCD", "ABCDEZ", "ABCD8", "ABCDa"] {
+            assert!(!super::valid_shortcuts(&letters(s)));
+        }
+    }
 }

@@ -160,7 +160,7 @@ fn replaces_macos_app_and_preserves_disposable_database() {
     let db = crate::storage::open(&data).unwrap();
     db.execute_batch(include_str!("../../../tests/fixtures/updater-data.sql"))
         .unwrap();
-    assert_eq!(crate::storage::version(&db).unwrap(), 8);
+    assert_eq!(crate::storage::version(&db).unwrap(), 9);
     drop(db);
     let db_path = data.join(crate::storage::FILE_NAME);
     let before = fs::read(&db_path).unwrap();
@@ -196,6 +196,6 @@ fn replaces_macos_app_and_preserves_disposable_database() {
     assert_eq!(fs::read(&db_path).unwrap(), before);
     assert_eq!(
         crate::storage::version(&crate::storage::open(&data).unwrap()).unwrap(),
-        8
+        9
     );
 }

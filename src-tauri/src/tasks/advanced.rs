@@ -6,6 +6,8 @@ use super::{
     db_error, edit, recurrence::date, required_text, Action, BoardResult, Change, Deadline, Rule,
 };
 
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[cfg_attr(test, ts(rename = "EditScope"))]
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub enum Scope {
@@ -14,23 +16,29 @@ pub enum Scope {
     Entire,
 }
 
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TaskEdits {
     id: String,
     scope: Scope,
     changes: Vec<Change>,
+    #[cfg_attr(test, ts(optional))]
     repeat: Option<RepeatEdit>,
+    #[cfg_attr(test, ts(optional))]
     reminders: Option<crate::reminders::TaskPreferences>,
+    #[cfg_attr(test, ts(type = "SubtaskAction[]"))]
     subtasks: Vec<Action>,
 }
 
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[derive(Debug, Deserialize)]
-struct RepeatEdit {
+pub(super) struct RepeatEdit {
     rule: Option<Rule>,
     scope: Scope,
 }
 
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(super) struct Subtask {
@@ -96,7 +104,7 @@ pub(super) fn read_rule(row: &Row<'_>, index: usize) -> rusqlite::Result<Option<
 
 pub(super) fn subtasks(tx: &Transaction<'_>) -> rusqlite::Result<Vec<Subtask>> {
     let mut query = tx.prepare(
-        "SELECT id,task_id,title,completed_at FROM subtasks ORDER BY task_id,position,id",
+        "SELECT id,task_id,title,completed_at FROM subtasks WHERE task_id IN visible_tasks ORDER BY task_id,position,id",
     )?;
     let rows = query.query_map([], |row| {
         Ok(Subtask {
@@ -147,7 +155,7 @@ fn detach_if_occupied(tx: &Transaction<'_>, id: &str, entry: &Occurrence) -> Boa
     Ok(())
 }
 
-pub(super) fn set_completed(
+pub(crate) fn set_completed(
     tx: &Transaction<'_>,
     id: &str,
     completed: bool,
@@ -174,7 +182,7 @@ pub(super) fn set_completed(
     } else {
         detach_if_occupied(tx, id, &entry)?;
         tx.execute(
-            "UPDATE task_completions SET restored_at=?2 WHERE task_id=?1 AND restored_at IS NULL",
+            "UPDATE task_completions SET restored_at=?2 WHERE (task_id=?1 OR (task_id IS NULL AND task_key=?1)) AND restored_at IS NULL",
             params![id, stamp],
         )
         .map_err(db_error)?;

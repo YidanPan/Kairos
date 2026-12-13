@@ -2,6 +2,7 @@ import { priorityKeys } from './i18n/taskLabels.js';
 import { useI18n } from './i18n/context.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
+import { flushSync } from 'react-dom';
 import { listen } from '@tauri-apps/api/event';
 import { useBoard } from './useBoard';
 import { TaskRow } from './TaskRow';
@@ -59,6 +60,7 @@ export function TaskWorkspace({
   const [quickAdd, setQuickAdd] = useState(false);
   const [newTitle, setNewTitle] = useState('');
   const [saving, setSaving] = useState(false);
+  const [finishing, setFinishing] = useState<Task[]>([]);
   const [categoriesOpen, setCategoriesOpen] = useState(false);
   const [statisticsOpen, setStatisticsOpen] = useState(startupPage === 'statistics');
   const [detailId, setDetailId] = useState<string>();
@@ -192,7 +194,12 @@ export function TaskWorkspace({
   const filterCategory = categoriesById.has(filters.categoryId) ? filters.categoryId : '';
   const currentFilters = { ...filters, categoryId: filterCategory };
   const filtering = Object.values(currentFilters).some(Boolean);
-  const visible = filterTasks(board.tasks, query, currentFilters, now);
+  // Keep each checked row in its original sort position while the saved board arrives.
+  const pendingIds = new Set(finishing.map((task) => task.id));
+  const rows = finishing.length
+    ? [...board.tasks.filter((task) => !pendingIds.has(task.id)), ...finishing]
+    : board.tasks;
+  const visible = filterTasks(rows, query, currentFilters, now);
   const grouped = groupTasks(visible, board.sortMode, now);
   const totalToday =
     board.statistics.completedToday +
@@ -247,8 +254,22 @@ export function TaskWorkspace({
   }
 
   function reorder(section: Section, source: string, target: string) {
-    const ids = moveTask(grouped[section], source, target, now);
+    const ids = moveTask(grouped[section].filter((task) => !pendingIds.has(task.id)), source, target, now);
     if (ids) void run({ kind: 'reorder', ids });
+  }
+
+  async function complete(task: Task, slideOut: () => Promise<void>) {
+    if (pendingIds.has(task.id)) return;
+    setFinishing((current) => [...current, task]);
+    try {
+      if (await run({ kind: 'setCompleted', id: task.id, completed: true })) {
+        setNotice({ kind: 'done', id: task.id });
+        await slideOut();
+      }
+    } finally {
+      // Remove the snapshot before the browser paints the row without its exit transform.
+      flushSync(() => setFinishing((current) => current.filter((item) => item !== task)));
+    }
   }
 
   function row(task: Task, section?: Section, index = 0) {
@@ -265,11 +286,8 @@ export function TaskWorkspace({
         onFocus={() => focus(task.id)}
         manual={board?.sortMode === 'manual' && Boolean(section) && mode !== 'focus'}
         onOpen={() => setDetailId(task.id)}
-        onToggle={() =>
-          void run({ kind: 'setCompleted', id: task.id, completed: true }).then((ok) => {
-            if (ok) setNotice({ kind: 'done', id: task.id });
-          })
-        }
+        completing={pendingIds.has(task.id)}
+        onToggle={(slideOut) => void complete(task, slideOut)}
         onDrop={(source) => {
           if (section) reorder(section, source, task.id);
         }}
@@ -295,6 +313,14 @@ export function TaskWorkspace({
               <strong>{mode === 'compact' ? t('today') : t('focus')}</strong>
             )}
           </div>
+          {notice?.kind === 'done' && (
+            <div className="completion-undo" role="status">
+              <span>{t('taskCompleted')}</span>
+              <button type="button" onClick={() => void run({ kind: 'undoCompletion', id: notice.id })}>
+                {t('undo')}
+              </button>
+            </div>
+          )}
           <button
             type="button"
             className="quick-add-button"
@@ -529,34 +555,17 @@ export function TaskWorkspace({
           </button>
         </p>
       )}
-      {notice && (
+      {notice?.kind === 'added' && (
         <div className="feedback" role="status">
-          {notice.kind === 'done' ? (
-            <>
-              {t('taskCompleted')}
-              <button
-                onClick={() =>
-                  void run({ kind: 'undoCompletion', id: notice.id }).then((ok) => {
-                    if (ok) setNotice(undefined);
-                  })
-                }
-              >
-                {t('undo')}
-              </button>
-            </>
-          ) : (
-            <>
-              {hiddenAdded ? t('addedOutsideThisView') : t('taskAdded')}
-              <button
-                onClick={() => {
-                  setDetailId(notice.id);
-                  setNotice(undefined);
-                }}
-              >
-                {t('view')}
-              </button>
-            </>
-          )}
+          {hiddenAdded ? t('addedOutsideThisView') : t('taskAdded')}
+          <button
+            onClick={() => {
+              setDetailId(notice.id);
+              setNotice(undefined);
+            }}
+          >
+            {t('view')}
+          </button>
           {hiddenAdded && (filtering || query) && <button onClick={clear}>{t('clearAll')}</button>}
           <button aria-label={t('dismiss')} onClick={() => setNotice(undefined)}>
             ×

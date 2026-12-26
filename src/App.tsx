@@ -14,7 +14,7 @@ import { GreetingSettings } from './GreetingSettings';
 import { SystemSettings } from './SystemSettings';
 import { TaskWorkspace } from './TaskWorkspace';
 import { localDay } from './taskModel';
-import { connectPanel, defaultAppearance, resizeHandles, setBackdrop, startPanelGesture } from './panel';
+import { connectPanel, defaultAppearance, resizeHandles, setBackdrop } from './panel';
 import type { Appearance, Panel, Theme, Transparency } from './panel';
 
 type StorageState =
@@ -36,6 +36,7 @@ export function App() {
         ? 'focus'
         : 'standard',
   );
+  const initialMode = useRef(mode);
   const changeMode = useCallback((value: Mode) => {
     localStorage.setItem('mode', value);
     setMode(value);
@@ -92,7 +93,7 @@ export function App() {
       updateIntegration({ clickThrough: event.payload }),
     );
     void releaseInteraction.catch(reportWindowError);
-    void connectPanel(lifetime.signal, reportWindowError)
+    void connectPanel(lifetime.signal, reportWindowError, initialMode.current)
       .then((controller) => {
         if (controller && !lifetime.signal.aborted) {
           setAppearance(controller.appearance);
@@ -166,7 +167,7 @@ export function App() {
     const body = settingsOpen ? settingsContent.current : taskContent.current;
     if (!panel || !chrome.current || !body) return;
     const bar = chrome.current;
-    const fit = () => panel.fit(Math.ceil(bar.offsetHeight + body.offsetHeight + 2), settingsOpen ? 'standard' : mode);
+    const fit = () => panel.fit(Math.ceil(bar.offsetHeight + body.offsetHeight + 2), settingsOpen ? 'settings' : mode);
     const observer = new ResizeObserver(fit);
     observer.observe(bar);
     observer.observe(body);
@@ -290,7 +291,7 @@ export function App() {
         <div
           className="title-region"
           onPointerDown={(event) => {
-            if (panelWindow) startPanelGesture(event, 'Move', reportWindowError);
+            panel?.startGesture(event, 'Move');
           }}
         >
           <h1 ref={title} tabIndex={settingsOpen ? -1 : undefined}>
@@ -340,6 +341,7 @@ export function App() {
               changeMode={changeMode}
               active={!settingsOpen}
               greeting={customGreeting || defaultGreeting}
+              defaultGreeting={!customGreeting}
               startupPage={integration?.preferences.startupPage}
               onOpenSettings={showSettings}
               onShowTasks={showTasks}
@@ -401,9 +403,9 @@ export function App() {
             className="resize-handle"
             data-direction={direction}
             aria-hidden="true"
-            onPointerDown={(event) => {
-              startPanelGesture(event, direction, reportWindowError);
-            }}
+            title={t('fitHeightHint')}
+            onDoubleClick={() => void panel?.resetHeight()}
+            onPointerDown={(event) => panel?.startGesture(event, direction)}
           />
         ))}
     </main>

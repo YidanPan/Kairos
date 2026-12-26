@@ -113,7 +113,7 @@ export function TaskRow({
         {status && (
           <span className="task-state" data-overdue={isOverdue(task, now)}>
             {status.kind === 'rescheduled'
-              ? t('rescheduled')
+              ? <span className="rescheduled" title={t('rescheduled')}><span>{t('rescheduled')}</span></span>
               : status.days > 0
                 ? t('overdueDays', { count: status.days })
                 : t('overdue')}

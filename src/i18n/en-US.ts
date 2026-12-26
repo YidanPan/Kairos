@@ -142,6 +142,7 @@ export const enUS = {
   tryAgain: "Try again",
   windowControls: "Window controls",
   minimize: "Minimize",
+  fitHeightHint: "Double-click the border to fit the height to your content",
   expandRestore: "Expand or restore",
   settings: "Settings",
   backToTasks: "Back to tasks",

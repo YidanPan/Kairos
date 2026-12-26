@@ -3,7 +3,7 @@ import { useId, useState } from 'react';
 import { Modal } from './TaskModal';
 import type { Statistics, TaskAction } from './taskModel';
 
-export function DailyProgress({ completed, total }: { completed: number; total: number }) {
+export function DailyProgress({ completed, total, compact = false }: { completed: number; total: number; compact?: boolean }) {
   const { t } = useI18n();
   const id = useId();
   const percent = total ? Math.round((100 * completed) / total) : 0;
@@ -12,9 +12,9 @@ export function DailyProgress({ completed, total }: { completed: number; total: 
       <label htmlFor={id}>
         {t('today')}{' '}
         <strong>
-          {completed}/{total} {t('completeLabel')}
+          {completed}/{total} <span className={compact ? 'sr-only' : undefined}>{t('completeLabel')}</span>
         </strong>{' '}
-        <span>{percent}%</span>
+        {!compact && <span>{percent}%</span>}
       </label>
       <progress id={id} value={completed} max={total || 1} />
     </div>

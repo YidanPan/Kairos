@@ -158,8 +158,17 @@ try {
   await p.getByText('Last 28 days').waitFor();
   await snap('stats');
   await click('Close dialog');
+  const greeting = await p.locator('.workspace-summary h2').textContent();
   await p.getByLabel('Panel layout').selectOption('compact');
-  await p.setViewportSize({ width: 320, height: 210 });
+  for (const [width, height] of [[440, 420], [444, 222], [320, 180], [320, 210]]) {
+    await p.setViewportSize({ width, height });
+    const heading = p.locator('.workspace-summary h2');
+    assert.equal(await heading.textContent(), greeting);
+    assert.ok(await heading.isVisible());
+    assert.equal(await heading.evaluate((el) => el.scrollWidth <= el.clientWidth), true);
+    assert.equal(await p.locator('.panel-scroll').first().evaluate((el) => el.scrollWidth <= el.clientWidth), true);
+    assert.equal(await p.locator('.daily-progress').locator('progress').isVisible(), true);
+  }
   await snap('compact');
   await p.getByLabel('Panel layout').selectOption('focus');
   await snap('focus');

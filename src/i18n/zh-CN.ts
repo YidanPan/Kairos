@@ -144,6 +144,7 @@ export const zhCN = {
   tryAgain: "重试",
   windowControls: "窗口控件",
   minimize: "最小化",
+  fitHeightHint: "双击窗口边缘，恢复自动调整高度",
   expandRestore: "展开或还原",
   settings: "设置",
   backToTasks: "返回任务",

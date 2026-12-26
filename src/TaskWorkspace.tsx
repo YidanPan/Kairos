@@ -34,6 +34,7 @@ import type { Priority, Section, Subtask, Task } from './taskModel';
 export function TaskWorkspace({
   active,
   greeting,
+  defaultGreeting,
   mode,
   changeMode,
   startupPage = 'tasks',
@@ -44,6 +45,7 @@ export function TaskWorkspace({
   changeMode: (mode: Mode) => void;
   active: boolean;
   greeting: string;
+  defaultGreeting: boolean;
   startupPage?: StartupPage;
   onOpenSettings: () => void;
   onShowTasks: () => void;
@@ -332,13 +334,13 @@ export function TaskWorkspace({
       <div className="task-toolbar">
         <div className="workspace-summary">
           <div>
-            {mode === 'standard' ? (
-              <>
-                <time dateTime={today}>{date(now, { weekday: 'long', month: 'long', day: 'numeric' })}</time>
-                <h2>{greeting}</h2>
-              </>
+            {mode === 'standard' && (
+              <time dateTime={today}>{date(now, { weekday: 'long', month: 'long', day: 'numeric' })}</time>
+            )}
+            {mode === 'focus' ? (
+              <strong>{t('focus')}</strong>
             ) : (
-              <strong>{mode === 'compact' ? t('today') : t('focus')}</strong>
+              <h2 className={defaultGreeting ? 'default-greeting' : undefined} title={greeting}>{greeting}</h2>
             )}
           </div>
           {view === 'tasks' && mode !== 'focus' && carried.length > 0 && later !== today && (
@@ -583,7 +585,7 @@ export function TaskWorkspace({
             {!parsed.tokens.length && <small>{newTitle ? t('keepAdding') : t('tomorrowWork1Later')}</small>}
           </div>
         )}
-        {mode !== 'focus' && <DailyProgress completed={board.statistics.completedToday} total={totalToday} />}
+        {mode !== 'focus' && <DailyProgress compact={mode === 'compact'} completed={board.statistics.completedToday} total={totalToday} />}
         {searchOpen && view === 'tasks' && (
           <input
             id="task-search"

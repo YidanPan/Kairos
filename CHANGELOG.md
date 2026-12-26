@@ -4,6 +4,18 @@ This file records notable changes to Kairos. It follows [Keep a Changelog 1.1.0]
 
 ## Unreleased
 
+## [1.1.3] - 2026-12-26
+
+- Compact keeps your daily greeting and shows today's progress once. A small arrow marks rescheduled tasks.
+- Drag a border or corner to resize the panel. Each layout remembers your chosen height per display. Scroll longer lists or double-click a border to restore automatic height.
+- On 1.0.1 through 1.1.2, use Settings → App Updates → Check for Updates. Users of 1.0.0 previews need to install a stable version manually once.
+
+### 中文说明
+
+- 紧凑模式保留默认问候语和自定义问候语，精简今日进度，顺延任务用小箭头标记。
+- 修复拖动边框时高度跳变的问题。各模式按显示器分别记住手动高度，任务多时可滚动查看。双击窗口边缘可恢复自动调整高度。
+- 1.0.1、1.1.0、1.1.1 和 1.1.2 用户可在「设置 → 应用更新 → 检查更新」中升级。1.0.0 预览版用户需手动安装一次正式版。
+
 ## [1.1.2] - 2026-12-26
 
 - Quick Add better understands Chinese dates, times, reminders and recurring weekdays. Check the preview before saving.

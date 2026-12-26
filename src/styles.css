@@ -266,15 +266,13 @@ button:disabled { cursor: default; opacity: .6; }
 .task-error, .task-danger, .task-state[data-overdue='true'] { color: #922f2f; }
 .panel[data-theme='dark'] :is(.task-error, .task-danger, .task-state[data-overdue='true']) { color: #f3a0a0; }
 
-.task-row { display: grid; align-items: center; grid-template-columns: 16px minmax(0, 1fr) auto auto;position:relative; gap: 0 6px; min-height: 34px; border-radius: 6px; padding-inline: 3px; }
+.task-row { display: grid; align-items: center; grid-template-columns: 16px minmax(0, 1fr) auto auto;position:relative; gap: 0 6px; min-height: 37px; border-radius: 6px; padding-inline: 3px; }
 .task-row:hover, .task-row:focus-within { background: var(--control); }
 .task-check { appearance: none; margin: 0; width: 15px; height: 15px; border: 1px solid var(--muted); border-radius: 50%; cursor: pointer; background: transparent; }
 .task-check:checked { background: var(--muted); box-shadow: inset 0 0 0 3px var(--surface); }
 .task-title { justify-self: stretch; background: transparent; text-align: start; min-height: 33px; padding: 3px 2px; overflow-wrap: anywhere; font-size: .86rem; }
 .task-title:hover { background: transparent; }
 .task-state { font-size: .69rem; color: var(--muted); }
-.task-metadata { display: none; flex-wrap: wrap; column-gap: 7px; row-gap: 2px; grid-column: 2 / -1; padding-bottom: 5px; color: var(--muted); font-size: .69rem; }
-.task-row:hover .task-metadata, .task-row:focus-within .task-metadata { display: flex; }
 .task-metadata [data-priority] { text-transform: capitalize; }
 .task-metadata [data-priority='high'] { color: #922f2f; }
 .task-metadata [data-priority='medium'] { color: #875619; }
@@ -412,23 +410,83 @@ button:disabled { cursor: default; opacity: .6; }
 .daily-progress {color:var(--muted);gap:6px;margin:12px 0 8px}
 .daily-progress strong {color:var(--text)}
 .daily-progress progress::-webkit-progress-value {background:var(--accent)}
-.task-controls {gap:2px}
-.task-controls>button,.task-filter-anchor>button {background:transparent;color:var(--muted);min-height:26px;padding-inline:6px}
-.task-controls>button:last-child {margin-inline-start:auto}
-.task-controls button:hover {background:var(--hover)}
-.task-controls button[aria-expanded=true]{background:var(--faint);color:var(--accent)}
-.section-heading {display:flex;align-items:center;width:100%;gap:7px;padding:0;background:transparent;text-align:start}
-.section-heading small {font-weight:400;color:var(--muted);font-variant-numeric:tabular-nums}
-.section-heading span {margin-inline-start:auto;color:var(--muted);padding:0 6px}
-.task-row {min-height:37px}
+.section-heading { display: flex; align-items: center; width: 100%; gap: 7px; padding: 0; background: transparent; text-align: start; }
+.section-heading small { font-weight: 400; color: var(--muted); font-variant-numeric: tabular-nums; }
+.section-heading span { margin-inline-start: auto; color: var(--muted); padding: 0 6px; }
+.workspace-summary { gap: 6px; margin: 0; }
+.workspace-summary > div:first-child { flex: 1; min-width: 0; }
+.workspace-summary :is(h2, time) { display: block; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+.workspace-summary .task-controls { flex: none; gap: 1px; }
+.task-controls > button, .task-filter-anchor > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  min-height: 29px;
+  min-width: 27px;
+  padding: 3px 4px;
+  color: var(--muted);
+  background: transparent;
+}
+.task-controls button:hover { background: var(--hover); }
+.task-controls button:is([aria-expanded=true],[data-filtering]) { background: var(--faint); color: var(--accent); }
+.reminder-toggle small {
+  position: absolute;
+  top: -2px;
+  right: -1px;
+  font-size: .58rem;
+  line-height: 14px;
+  min-width: 14px;
+  padding-inline: 2px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.carry-button {
+  flex: none;
+  background: var(--faint);
+  color: var(--accent);
+  min-height: 25px;
+  padding: 2px 6px;
+  white-space: nowrap;
+  font-size: .73rem;
+}
+.quick-add-form { margin: 8px 0 0; }
+.quick-add-form > button { background: var(--accent); color: var(--on-accent); }
+.quick-add-form > button:hover { background: var(--accent-hover); }
+@media (max-width: 405px) {
+  .carry-button span { display: none; }
+  .workspace-summary { gap: 3px; }
+  .workspace-summary .quick-add-button { width: 30px; height: 30px; }
+  .workspace-summary h2, :lang(zh-CN) .workspace-summary h2 { font-size: 1.1rem; }
+}
+@media (max-height: 480px) {
+  .panel-header { min-height: 36px; }
+  .task-toolbar { padding: 7px 0; }
+  .workspace-summary h2, :lang(zh-CN) .workspace-summary h2 { margin: 0; font-size: 1.05rem; }
+  .workspace-summary time { display: none; }
+  .workspace-summary .quick-add-button { width: 29px; height: 29px; min-height: 29px; }
+  .task-workspace .daily-progress { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 9px; margin: 4px 0 0; }
+  .daily-progress label span { margin-inline-start: 2px; }
+  .task-section { padding-block: 3px; }
+  .task-section h3 { margin: 0; }
+  .section-heading { min-height: 23px; }
+  .task-workspace .tokens { margin-block: 3px 0; }
+}
+@media (max-height: 335px) {
+  .task-workspace:has(.quick-add-form, .task-search) .daily-progress { display: none; }
+  .task-toolbar { padding-block: 4px; }
+  .task-section .task-row { min-height: 34px; }
+  .task-section .task-row .task-title { padding-block: 7px; }
+}
 .task-row[data-priority=high] .task-check {border:2px solid #cc7659}
 .task-row .task-check:hover {box-shadow:inset 0 0 0 3px var(--surface);background:var(--accent)}
-.completion-undo { margin-inline-start: auto; flex: none; }
-.completion-undo span { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; white-space: nowrap; }
+.completion-undo { flex: none; }
+.sr-only, .completion-undo span { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; white-space: nowrap; }
 .completion-undo button { min-height: 26px; padding: 2px 6px; font-size: .78rem; color: var(--accent); background: transparent; }
 .completion-undo button:hover { background: var(--faint); }
 .task-row[data-completing] { pointer-events: none; overflow: clip; background: transparent; }
-.task-row[data-completing] :is(.task-metadata, .row-actions) { display: none; }
+.task-row[data-completing] :is(.task-metadata, .row-actions) { visibility: hidden; }
 .task-row[data-completing] .task-check { border-color: var(--accent); background: var(--accent); box-shadow: none; }
 .task-row[data-completing] .task-check::after {
   content: ''; display: block; margin: 1px auto; width: 3px; height: 7px;
@@ -445,14 +503,77 @@ button:disabled { cursor: default; opacity: .6; }
 }
 @keyframes strike-task { from { background-size: 0% 1.5px; } }
 .task-state {font-variant-numeric:tabular-nums}
-.task-indicators {max-width:115px}
-.row-actions {position:absolute;inset-inline-end:0;display:flex;opacity:0;pointer-events:none;background:var(--surface);border-radius:6px;gap:2px}
-.task-row:has(.task-reorder) .row-actions {inset-inline-end:50px}
-.row-actions button {color:var(--accent);padding:2px 7px;font-size:1rem}
-.task-row:is(:hover,:focus-within) .row-actions {opacity:1;pointer-events:auto}
-.task-row:is(:hover,:focus-within) .task-indicators {visibility:hidden}
-.task-metadata {position:absolute;top:100%;left:0;max-width:100%;z-index:2;pointer-events:none;background:var(--surface);border:1px solid var(--border);padding:5px 8px;border-radius:6px;box-shadow:0 4px 12px #0001;overflow-wrap:anywhere}
-.task-section:last-child .task-row:last-child .task-metadata {top:auto;bottom:100%}
+/* Keep the title, its preview and the actions inside a single stable row. */
+.task-row .task-title {
+  grid-area: 1 / 2;
+  min-width: 0;
+  line-height: 1.3;
+  padding-block: 8px;
+}
+.task-row .task-title > span { position: relative; top: 0; }
+.task-metadata {
+  grid-area: 1 / 2;
+  align-self: end;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 6px;
+  height: 14px;
+  padding: 0 2px 1px;
+  font-size: .66rem;
+  line-height: 13px;
+  pointer-events: none;
+  overflow: hidden;
+  white-space: nowrap;
+  color: var(--muted);
+  visibility: hidden;
+}
+.task-metadata > span { flex: none; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.task-row:not([data-completing]):is(:hover, :focus-within) .task-title > span {
+  top: -7px;
+  transition: top 90ms ease-out 500ms;
+}
+.task-row:not([data-completing]):is(:hover, :focus-within) .task-metadata {
+  visibility: visible;
+  transition: visibility 0s 550ms;
+}
+.task-indicators, .row-actions { grid-area: 1 / 3; justify-self: end; }
+.task-indicators { max-width: 115px; }
+.row-actions { display: flex; opacity: 0; pointer-events: none; }
+.row-actions button, .row-priority {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  min-height: 26px;
+  border-radius: 5px;
+  padding: 0;
+  background: transparent;
+  color: var(--accent);
+  font-size: 1rem;
+}
+.row-priority select { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; opacity: 0; }
+.row-priority:focus-within { outline: 2px solid var(--accent); }
+.row-priority:hover, .row-actions button:hover { background: var(--hover); }
+.task-row:not([data-completing]):is(:hover,:focus-within) .row-actions { opacity: 1; pointer-events: auto; }
+.task-row:is(:hover,:focus-within) .task-indicators { visibility: hidden; }
+.task-reorder { grid-row: 1; }
+.inline-title { grid-area: 1 / 2 / 2 / -1; min-width: 0; font-size: .86rem; }
+.inline-title input { width: 100%; }
+.inline-title .task-error { display: block; font-size: .75rem; overflow-wrap: anywhere; }
+.task-row:has(.inline-title) :is(.task-indicators,.task-metadata,.row-actions,.task-reorder) { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .task-row[data-added]:not([data-completing]) { animation: task-added 420ms ease-out; }
+}
+@keyframes task-added {
+  from { opacity: .25; background: var(--faint); }
+  to { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .task-row:not([data-completing]):is(:hover, :focus-within) .task-title > span {
+    transition-duration: 0s;
+  }
+}
 .feedback,.review,.tokens,.category-total {display:flex;align-items:center;flex-wrap:wrap;gap:5px;font-size:.75rem;margin:6px 0}
 .feedback,.review,.soon {padding:5px 7px;border-radius:7px;background:var(--faint);color:var(--accent)}
 .feedback button,.tokens button,.tokens select,.review button {min-height:24px;padding:2px 6px}
@@ -468,8 +589,8 @@ summary {cursor:pointer}
 .task-workspace:not([data-mode=standard]) .task-toolbar {padding:6px 0}
 .task-workspace:not([data-mode=standard]) .workspace-summary {margin:0;font-size:.84rem}
 .task-workspace:not([data-mode=standard]) .quick-add-button {width:26px;height:26px;min-height:26px}
-.task-workspace:not([data-mode=standard]) .task-controls:not(:has(dialog[open])) {display:none}
-.task-workspace:not([data-mode=standard]):has(.task-archive) .task-controls {display:flex}
+.task-workspace:not([data-mode=standard]):not(:has(.task-archive)) .task-controls:not(:has(dialog[open])) {display:none}
+
 .task-workspace[data-mode=focus] .task-section>select {max-width:100%;font-size:.73rem}
 .task-workspace[data-mode=focus] .task-title {font-size:1.07rem}
 .task-workspace[data-mode=focus] .row-actions button:last-child {display:none}
@@ -487,7 +608,7 @@ summary {cursor:pointer}
 @media(max-width:360px){
 .panel-header {gap:2px;padding-inline:8px}
 .window-controls {gap:4px}
-.mode-switch {max-width:77px}
+.mode-switch {max-width:88px}
 .task-board-body {padding-inline:12px}
 .task-form-pair {grid-template-columns:repeat(2,minmax(0,1fr))}
 .archive-row {grid-template-columns:1fr}
@@ -499,8 +620,6 @@ summary {cursor:pointer}
 .task-modal-content {overflow-wrap:anywhere}
 .panel-header .title-region {min-width:40px}
 
-.row-actions select {max-width:69px;font-size:.71rem;padding:2px;color:var(--muted)}
-.task-row:has(.task-reorder) .row-actions select {max-width:56px}
 .task-workspace[data-mode=focus] .task-section>select {padding-inline:5px;color:var(--muted);background:transparent}
 .task-modal .feedback {position:sticky;top:0;z-index:1;background:var(--surface);border:1px solid var(--border)}
 

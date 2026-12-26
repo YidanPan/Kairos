@@ -239,12 +239,17 @@ export function ReminderHub({ active, open, onOpenChange, onShowTasks, openTask,
   const orderedNotices = selected ? [selected, ...notices.filter((notice) => notice.id !== selected.id)] : notices;
   const count = notices.length;
   return <>
-    <button type="button" aria-expanded={open} aria-haspopup="dialog" onClick={() => {
+    <button type="button" className="reminder-toggle" aria-label={t('reminders') + (count ? ' · ' + number(count) : '')} title={t('reminders')} aria-expanded={open} aria-haspopup="dialog" onClick={() => {
       setSnoozing(undefined);
       onOpenChange(!open);
       if (open) return;
       void request().then(setData, (error: unknown) => setProblem(errorText(error)));
-    }}>{t('reminders')}{count > 0 ? ` · ${number(count)}` : ''}</button>
+    }}>
+      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M3 14h14l-2-3V8a5 5 0 0 0-10 0v3zM8 17q2 2 4 0M10 1v2" />
+      </svg>
+      {count > 0 && <small>{number(count)}</small>}
+    </button>
     {active && open && <Modal title={t('reminders')} onClose={() => { onOpenChange(false); setSnoozing(undefined); }}>
       {problem && <p role="alert">{t(problem)}</p>}
       {data ? <>

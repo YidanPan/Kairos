@@ -83,6 +83,8 @@ export function startDemo() {
             });
         else if (action.kind === 'undoCompletion' && task) task.completedAt = null;
         else if (action.kind === 'setCompleted' && task) task.completedAt = action.completed ? now.toISOString() : null;
+        else if (action.kind === 'edit' && task && action.change.field === 'title')
+          task.title = action.change.value;
         else if (action.kind === 'edit' && task && action.change.field === 'priority')
           task.priority = action.change.value;
         else if (action.kind === 'confirmTaskEdits' && task) {

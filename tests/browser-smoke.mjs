@@ -44,6 +44,69 @@ try {
   await snap('home');
   assert.match(await p.locator('.workspace-summary time').innerText(), /[a-z]+day/i);
   const firstRow = p.locator('.task-row').first();
+  // The short layout keeps rows usable and delays metadata without covering the next title.
+  await p.setViewportSize({ width: 320, height: 250 });
+  const rowCount = await p.locator('.task-row').evaluateAll((rows) =>
+    rows.filter((row) => row.getBoundingClientRect().bottom <= innerHeight).length);
+  assert(rowCount >= 3, 'three short demo tasks fit the minimum panel');
+  await firstRow.locator('.task-check').hover();
+  const info = firstRow.locator('.task-metadata');
+  assert.equal(await info.isVisible(), false);
+  await info.waitFor({ state: 'visible' });
+  const bounds = await firstRow.boundingBox();
+  const detailBounds = await info.boundingBox();
+  assert(detailBounds.y + detailBounds.height <= bounds.y + bounds.height);
+  assert.equal(await p.locator('.panel-scroll').first().evaluate((el) => el.scrollWidth <= el.clientWidth), true);
+  await p.mouse.move(0, 0);
+  await p.setViewportSize({ width: 440, height: 625 });
+
+  await click('New task');
+  const quick = p.getByLabel('New task title');
+  await quick.fill('Read introduction');
+  await quick.press('Shift+Enter');
+  await btn('Read introduction').waitFor();
+  assert.equal(await quick.inputValue(), '');
+  assert(await quick.evaluate((input) => document.activeElement === input));
+  await quick.fill('Review sources');
+  await quick.press('Enter');
+  await btn('Review sources').waitFor();
+  assert.equal(await quick.count(), 0);
+  assert.equal(await p.locator('.task-workspace > .feedback').count(), 0);
+
+  await btn('Read introduction').dblclick();
+  const edit = p.getByLabel('Edit task title', { exact: true });
+  await edit.fill('   ');
+  await edit.press('Enter');
+  await p.getByText('Enter a task title.').waitFor();
+  await edit.fill('Discard this title');
+  await edit.press('Escape');
+  await btn('Read introduction').waitFor();
+  await btn('Read introduction').press('F2');
+  await edit.fill('Read chapter 1');
+  await edit.press('Enter');
+  await btn('Read chapter 1').dblclick();
+  await edit.fill('Read chapter 2');
+  await p.locator('.workspace-summary h2').click();
+  await btn('Read chapter 2').waitFor();
+  await btn('Read chapter 2').click();
+  assert.equal(await p.getByLabel('Task title', { exact: true }).inputValue(), 'Read chapter 2');
+  await click('Close dialog');
+
+  const completeReading = p.getByRole('checkbox', { name: 'Complete Read chapter 2' });
+  await completeReading.click();
+  await btn('Undo').waitFor();
+  await click('New task');
+  await quick.pressSequentially('draft');
+  await quick.press('Control+z');
+  assert.equal(await quick.inputValue(), '');
+  assert.equal(await btn('Undo').count(), 1, 'text undo must not restore a task');
+  await quick.press('Escape');
+  await p.keyboard.press('Control+z');
+  await completeReading.waitFor();
+  assert.equal(await btn('Undo').count(), 0);
+
+  await p.reload();
+  await firstRow.waitFor();
   await firstRow.hover();
   await firstRow.getByLabel('Priority', { exact: true }).selectOption('low');
   await p.locator('.task-row[data-priority="low"]').first().waitFor();
@@ -55,10 +118,10 @@ try {
   await snap('add');
   await click('Add');
   await p.getByText('Added outside this view').waitFor();
-  await btn('Clear all').first().click();
   await click('View');
   await p.getByLabel('Task title', { exact: true }).fill('Team meeting');
   await p.keyboard.press('Control+Enter');
+  await btn('Clear all').first().click();
   await btn('Team meeting').waitFor();
   const meeting = p.locator('.task-row').filter({ hasText: 'Team meeting' });
   const frames = await meeting.evaluate(async (row) => {
@@ -88,7 +151,7 @@ try {
   await click('Undo');
   await btn('Team meeting').waitFor();
   await p.emulateMedia({ reducedMotion: 'no-preference' });
-  await p.getByText('Plan carried tasks').click();
+  await p.getByRole('button', { name: /Plan carried tasks/ }).click();
   await click('Tomorrow');
   await click('More');
   await click('Statistics');

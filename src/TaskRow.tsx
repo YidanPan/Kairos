@@ -3,6 +3,7 @@ import { useI18n } from './i18n/context.js';
 import { isOverdue, localDay, priorities, taskStatus } from './taskModel';
 import type { Category, Priority, Section, Subtask, Task } from './taskModel';
 import { shiftDay } from './planning';
+import { TaskTitle } from './TaskTitle';
 
 async function slideOut(row: HTMLLIElement) {
   if (!row.isConnected || document.hidden || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -28,6 +29,8 @@ export function TaskRow({
   now,
   manual,
   onOpen,
+  onRename,
+  added,
   completing,
   onToggle,
   onDrop,
@@ -47,6 +50,8 @@ export function TaskRow({
   now: Date;
   manual: boolean;
   onOpen: () => void;
+  onRename: (title: string, fail: (message: string) => void) => Promise<boolean>;
+  added: boolean;
   completing: boolean;
   onToggle: (slideOut: () => Promise<void>) => void;
   onDrop: (id: string) => void;
@@ -71,6 +76,7 @@ export function TaskRow({
       className="task-row"
       data-priority={task.priority}
       data-completing={completing || undefined}
+      data-added={added || undefined}
       inert={completing}
       draggable={manual && !completing}
       onDragStart={(event) => {
@@ -101,9 +107,7 @@ export function TaskRow({
           onToggle(() => slideOut(row));
         }}
       />
-      <button type="button" className="task-title" onClick={onOpen}>
-        <span>{task.title}</span>
-      </button>
+      <TaskTitle title={task.title} open={onOpen} rename={onRename} />
       <div className="task-indicators">
         {date && <span className="task-state">{date}</span>}
         {status && (
@@ -140,17 +144,22 @@ export function TaskRow({
         </div>
       )}
       <div className="row-actions">
-        <select
-          aria-label={t('priority')}
-          value={task.priority}
-          onChange={(e) => onPriority(e.target.value as Priority)}
-        >
-          {priorities.map((key) => (
-            <option key={key} value={key}>
-              {t(priorityKeys[key])}
-            </option>
-          ))}
-        </select>
+        <label className="row-priority" title={t('priority')}>
+          <svg aria-hidden="true" width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7">
+            <path d="M4 18V3c4-3 8 3 12 0v9c-4 3-8-3-12 0" />
+          </svg>
+          <select
+            aria-label={t('priority')}
+            value={task.priority}
+            onChange={(e) => onPriority(e.target.value as Priority)}
+          >
+            {priorities.map((key) => (
+              <option key={key} value={key}>
+                {t(priorityKeys[key])}
+              </option>
+            ))}
+          </select>
+        </label>
         <button type="button" aria-label={t('reschedule')} title={t('reschedule')} onClick={onPlan}>
           ↗
         </button>

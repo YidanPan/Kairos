@@ -27,11 +27,13 @@ export function Plan({
   now,
   run,
   close,
+  defer,
 }: {
   tasks: Task[];
   now: Date;
   run: (action: TaskAction) => Promise<boolean>;
   close: () => void;
+  defer?: () => void;
 }) {
   const { t } = useI18n();
   const [ids, setIds] = useState(() => tasks.map((t) => t.id));
@@ -55,6 +57,7 @@ export function Plan({
     >
       <fieldset disabled={busy} className="task-form task-detail-fields">
         <p className="task-hint">{t('onlyThePlannedDateChangesDeadlines')}</p>
+        {defer && <button type="button" onClick={defer}>{t('later')}</button>}
         {tasks.length > 1 && (
           <button onClick={() => setIds(ids.length === tasks.length ? [] : tasks.map((t) => t.id))}>
             {ids.length === tasks.length ? t('selectNone') : t('selectAll')}

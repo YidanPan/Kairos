@@ -164,6 +164,52 @@ test('weekday names, dismissed repeats and invalid times keep the right title', 
   assert.equal(parseQuick('every Thursday report', now, ['repeat']).task.title, 'every Thursday report');
   assert.equal(parseQuick('Collect 123:00 data', now).task.title, 'Collect 123:00 data');
 });
+test('Chinese quick entry distinguishes clock times, calendar weeks and quantities', () => {
+  const tue = new Date(2026, 11, 22, 10, 0);
+  for (const [input, title, scheduled, due, time] of [
+    ['今晚八点半读论文', '读论文', '2026-12-22', '2026-12-22', '20:30'],
+    ['明早九点交材料', '交材料', '2026-12-23', '2026-12-23', '09:00'],
+    ['下周五下午三点组会', '组会', '2027-01-01', '2027-01-01', '15:00'],
+    ['本周五交材料', '交材料', '2026-12-25', null, null],
+    ['周五下午三点前交报告', '交报告', '2026-12-22', '2026-12-25', '15:00'],
+    ['今天晚上12点前复查', '复查', '2026-12-22', '2026-12-23', '00:00'],
+    ['星期天下午两点开会', '开会', '2026-12-27', '2026-12-27', '14:00'],
+    ['本月底完成论文', '完成论文', '2026-12-31', null, null],
+    ['下周末整理资料', '整理资料', '2027-01-02', null, null],
+    ['整理三点建议', '整理三点建议', '2026-12-22', null, null],
+    ['列出5点意见', '列出5点意见', '2026-12-22', null, null],
+    ['测试 25:67', '测试 25:67', '2026-12-22', null, null],
+  ]) {
+    const task = parseQuick(input, tue).task;
+    assert.deepEqual([task.title, task.scheduledDate, task.dueDate, task.dueTime], [title, scheduled, due, time], input);
+  }
+  const reminder = parseQuick('明天下午三点提醒我开会', tue).task;
+  assert.equal(reminder.title, '开会');
+  assert.equal(reminder.reminders.rules[0].at, '2026-12-23T15:00');
+  assert.equal(reminder.dueTime, null);
+  assert.equal(parseQuick('明天下午三点提醒我开会', tue, [], 'deadline').task.dueTime, '15:00');
+  const late = new Date(2026, 11, 31, 23, 50);
+  assert.equal(parseQuick('30分钟后提醒我喝水', late).task.reminders.rules[0].at, '2027-01-01T00:20');
+  assert.equal(parseQuick('两小时后提交报告', late).task.dueTime, '01:50');
+  assert.equal(parseQuick('十五分钟后休息', late).task.dueTime, '00:05');
+  assert.equal(parseQuick('四十五分钟后提醒我取件', late).task.reminders.rules[0].at, '2027-01-01T00:35');
+  assert.equal(parseQuick('一百二十分钟后回家', late).task.title, '一百二十分钟后回家');
+  assert.equal(parseQuick('下周五组会', tue, ['date']).task.title, '下周五组会');
+});
+
+test('quick entry starts a multi-day series on its nearest occurrence', () => {
+  const tue = new Date(2026, 11, 22);
+  const series = parseQuick('每周一、三、五跑步', tue).task;
+  assert.equal(series.scheduledDate, '2026-12-23');
+  assert.deepEqual(series.recurrence.weekdays, [0, 2, 4]);
+  assert.equal(series.title, '跑步');
+  assert.deepEqual(parseQuick('每周五、周一、周五运动', tue).task.recurrence.weekdays, [0, 4]);
+  const weekdays = parseQuick('每个工作日上午九点开会', new Date(2026, 11, 26)).task;
+  assert.deepEqual(weekdays.recurrence.weekdays, [0, 1, 2, 3, 4]);
+  assert.equal(weekdays.scheduledDate, '2026-12-28');
+  assert.equal(weekdays.dueTime, '09:00');
+});
+
 test('due soon is a preview, not a duplicate Today task', () => {
   const item = task('a', { dueDate: '2026-11-21', dueTime: '15:00', scheduledDate: null });
   assert.deepEqual(dueSoon([item, { ...item, scheduledDate: '2026-11-21' }], now), [item]);

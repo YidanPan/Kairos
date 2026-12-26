@@ -4,6 +4,22 @@ This file records notable changes to Kairos. It follows [Keep a Changelog 1.1.0]
 
 ## Unreleased
 
+## [1.1.2] - 2026-12-26
+
+- Quick Add better understands Chinese dates, times, reminders and recurring weekdays. Check the preview before saving.
+- Press Shift+Enter to add another task. Double-click a title or press F2 to rename it. Enter saves and Esc cancels.
+- Undo the last completion within eight seconds with Ctrl+Z or Command+Z. Text fields keep their own undo.
+- Visible additions no longer push the list down. Hover details stay within their row and small windows have more room for tasks.
+- On 1.0.1, 1.1.0 or 1.1.1, use Settings → App Updates → Check for Updates. Users of 1.0.0 previews need to install a stable version manually once.
+
+### 中文说明
+
+- 快速添加能更准确地区分「今晚八点半」「下周五」「每周一、三、五」和「整理三点建议」。输入「十五分钟后提醒我喝水」可直接设置提醒。
+- 按 Shift+Enter 保存并继续录入。双击标题或选中标题后按 F2 可原地改名，回车保存，Esc 取消。
+- 勾错任务后，8 秒内可按 Ctrl+Z 撤销，Mac 使用 Command+Z。输入框内仍然撤销文字编辑。
+- 刚添加的任务在列表中可见时不再显示提示条。悬停信息留在当前行，小窗口可显示更多任务。
+- 1.0.1、1.1.0 和 1.1.1 用户可在「设置 → 应用更新 → 检查更新」中升级。1.0.0 预览版用户需手动安装一次正式版。
+
 ## [1.1.1] - 2026-12-13
 
 - Check off a task to strike through its title and slide the row left. The next task moves up. With reduced motion enabled, completed rows disappear immediately.

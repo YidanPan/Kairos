@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { setImmediate } from 'node:timers/promises';
 import { clearMocks, mockIPC, mockWindows } from '@tauri-apps/api/mocks';
-import { connectPanel } from '../node_modules/.cache/kairos-tests/panel.js';
+import { connectPanel, defaultAppearance, setBackdrop } from '../node_modules/.cache/kairos-tests/panel.js';
 
 globalThis.window = globalThis;
 
@@ -88,6 +88,28 @@ async function startPanel(context, { positionFailures = 0, initialMode, manualHe
     },
   };
 }
+
+test('liquid glass is opt-in, persists and releases the native backdrop when disabled', async (context) => {
+  const { controller, writes } = await startPanel(context);
+  assert.equal(defaultAppearance.transparency, 'light');
+  const glass = { ...controller.appearance, transparency: 'glass' };
+  await controller.updateAppearance(glass);
+  assert.equal(writes.at(-1).transparency, 'glass');
+  const effects = [];
+  mockIPC((command, args) => {
+    assert.equal(command, 'set_panel_backdrop');
+    effects.push(args);
+    return args.tint !== null;
+  }, { shouldMockEvents: true });
+  assert.equal(await setBackdrop(glass, false), true);
+  assert.equal(await setBackdrop(glass, true), true);
+  assert.equal(await setBackdrop({ ...glass, transparency: 'solid' }, false), false);
+  assert.deepEqual(effects, [
+    { tint: [245, 245, 245, 48], glass: true },
+    { tint: [23, 23, 23, 48], glass: true },
+    { tint: null, glass: false },
+  ]);
+});
 
 test('restores separate layouts after disconnect and reconnect at different scales', async (context) => {
   const panel = await startPanel(context);

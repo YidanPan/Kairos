@@ -657,3 +657,80 @@ summary {cursor:pointer}
 .update-notice span { flex: 1 1 138px; }
 .update-settings .update-notes { max-height: 25vh; overflow: auto; overflow-wrap: anywhere; }
 .update-settings summary { font-size: .8rem; }
+
+/* Acrylic on Windows and vibrancy on macOS blur the desktop behind the tint.
+   Keep a denser surface until the native effect is available. */
+.panel[data-transparency='glass'] {
+  --opacity: .92;
+  --tint: 251 248 239;
+  --text: #252526;
+  --muted: #41434a;
+  --accent: #494e9e;
+  --faint: #ffffff58;
+  --control: #403f4810;
+  --hover: #ffffff63;
+  --border: #31343d24;
+  --glaze: #fffdf540;
+  --rim: #fffef9a8;
+  --glint: #fffefaab;
+  border-radius: 26px;
+  border-color: var(--rim) #ffffff47 #ffffff59 #ffffff70;
+  background:
+    radial-gradient(ellipse at 14% -20%, var(--glaze), transparent 75%),
+    radial-gradient(ellipse at 98% 115%, var(--glaze), transparent 65%),
+    rgb(var(--tint) / var(--opacity));
+  box-shadow: inset 0 1px 1px #ffffff33, inset 0 -1px 2px #ffffff2b;
+}
+.panel[data-transparency='glass'][data-theme='dark'] {
+  --tint: 28 29 34;
+  --text: #fffefa;
+  --muted: #e4e4e8;
+  --accent: #c6caff;
+  --faint: #e6e5ff1c;
+  --control: #ffffff12;
+  --hover: #ffffff20;
+  --border: #eeedff29;
+  --glaze: #fff9ef12;
+  --rim: #ffffff4d;
+  --glint: #ffffff5c;
+  border-color: var(--rim) #ffffff24 #ffffff38 #ffffff2b;
+}
+.panel[data-transparency='glass'][data-backdrop='true'] { --opacity: .64; }
+.panel[data-transparency='glass'][data-backdrop='true'][data-theme='dark'] { --opacity: .75; }
+.glass-reflection {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .glass-reflection {
+    padding: 1px;
+    background: radial-gradient(125px circle at var(--glint-x, 15%) var(--glint-y, 0px), var(--glint), transparent);
+    mask: linear-gradient(white 0 0) content-box, linear-gradient(white 0 0);
+    mask-composite: exclude;
+  }
+}
+.panel[data-transparency='glass'] .panel-header { padding-inline: 16px; }
+.panel[data-transparency='glass'] .quick-add-button {
+  background-image: linear-gradient(#ffffff26, transparent);
+  box-shadow: inset 0 1px 1px #ffffff3b, 0 2px 4px #22294b1a;
+}
+.panel[data-transparency='glass'] :is(.mode-switch, .carry-button, .appearance-settings select, .task-row:hover) {
+  border-radius: 10px;
+  background-color: var(--faint);
+  box-shadow: inset 0 1px 0 #ffffff30, 0 1px 3px #2527330c;
+}
+.panel[data-transparency='glass'] .daily-progress progress::-webkit-progress-bar { background: var(--border); }
+.panel[data-transparency='glass'] .resize-handle:is([data-direction^='North'],[data-direction^='South']):is([data-direction$='East'],[data-direction$='West']) {
+  width: 16px;
+  height: 16px;
+}
+@media (max-width: 360px) {
+  .panel[data-transparency='glass'] .panel-header { padding-inline: 11px; }
+}
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  .panel[data-transparency='glass'] { background: var(--surface); }
+  .glass-reflection { display: none; }
+}

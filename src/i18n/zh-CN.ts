@@ -160,6 +160,7 @@ export const zhCN = {
   solid: "不透明",
   medium: "中等",
   transparent: "透明",
+  liquidGlass: "液态玻璃",
   dataBackups: "数据与备份",
   loadingBackups: "正在加载备份…",
   database: "数据库",

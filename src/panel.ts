@@ -11,7 +11,7 @@ import type { Monitor } from '@tauri-apps/api/window';
 import type { PointerEvent } from 'react';
 
 export type Theme = 'system' | 'light' | 'dark';
-export type Transparency = 'solid' | 'light' | 'medium' | 'transparent';
+export type Transparency = 'solid' | 'light' | 'medium' | 'transparent' | 'glass';
 export interface Appearance {
   theme: Theme;
   transparency: Transparency;
@@ -97,9 +97,12 @@ function captureGesture(
 }
 
 export function setBackdrop(appearance: Appearance, dark: boolean) {
-  const opacity = { solid: 0, light: 198, medium: 150, transparent: 88 }[appearance.transparency];
+  const opacity = { solid: 0, light: 198, medium: 150, transparent: 88, glass: 48 }[appearance.transparency];
   const base = dark ? 23 : 245;
-  return invoke<boolean>('set_panel_backdrop', { tint: opacity ? [base, base, base, opacity] : null });
+  return invoke<boolean>('set_panel_backdrop', {
+    tint: opacity ? [base, base, base, opacity] : null,
+    glass: appearance.transparency === 'glass',
+  });
 }
 
 export async function connectPanel(

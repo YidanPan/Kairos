@@ -193,7 +193,13 @@ pub async fn save_panel_preferences(app: AppHandle, preferences: Value) -> Resul
 }
 
 #[tauri::command]
-pub fn set_panel_backdrop(window: WebviewWindow, tint: Option<(u8, u8, u8, u8)>) -> bool {
+pub fn set_panel_backdrop(
+    window: WebviewWindow,
+    tint: Option<(u8, u8, u8, u8)>,
+    glass: bool,
+) -> bool {
+    #[cfg(not(target_os = "macos"))]
+    let _ = glass;
     #[cfg(windows)]
     {
         if let Some(tint) = tint {
@@ -209,7 +215,7 @@ pub fn set_panel_backdrop(window: WebviewWindow, tint: Option<(u8, u8, u8, u8)>)
             EffectsBuilder::new()
                 .effect(Effect::Sidebar)
                 .state(EffectState::Active)
-                .radius(12.0)
+                .radius(if glass { 26.0 } else { 12.0 })
                 .build()
         });
         return window.set_effects(effects).is_ok() && tint.is_some();

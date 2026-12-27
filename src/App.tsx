@@ -52,6 +52,8 @@ export function App() {
   const [backdrop, setBackdropActive] = useState(false);
   const [systemDark, setSystemDark] = useState(() => matchMedia('(prefers-color-scheme: dark)').matches);
   const chrome = useRef<HTMLElement>(null);
+  const reflection = useRef<HTMLDivElement>(null);
+  const glass = appearance.transparency === 'glass';
   const taskContent = useRef<HTMLDivElement>(null);
   const settingsContent = useRef<HTMLDivElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
@@ -252,9 +254,15 @@ export function App() {
       className="panel"
       data-platform={isMac ? 'macos' : undefined}
       data-theme={dark ? 'dark' : 'light'}
-      data-transparency={isMac && !backdrop ? 'solid' : appearance.transparency}
+      data-transparency={isMac && !backdrop && !glass ? 'solid' : appearance.transparency}
       data-backdrop={backdrop}
+      onPointerMove={glass ? (event) => {
+        if (event.buttons || event.pointerType !== 'mouse') return;
+        reflection.current?.style.setProperty('--glint-x', event.clientX + 'px');
+        reflection.current?.style.setProperty('--glint-y', event.clientY + 'px');
+      } : undefined}
     >
+      {glass && <div className="glass-reflection" aria-hidden="true" ref={reflection} />}
       <header className="panel-header" ref={chrome}>
         {panelWindow && (
           <div className="window-controls" aria-label={t('windowControls')}>
@@ -363,7 +371,7 @@ export function App() {
                 onChange={(event) => updateAppearance({ ...appearance, theme: event.target.value as Theme })}
               >
                 <option value="system">{t('followSystem')}</option>
-                <option value="light">{t('transparencyLight')}</option>
+                <option value="light">{t('light')}</option>
                 <option value="dark">{t('dark')}</option>
               </select>
             </label>
@@ -377,8 +385,9 @@ export function App() {
               >
                 <option value="solid">{t('solid')}</option>
                 <option value="light">{t('transparencyLight')}</option>
-                <option value="medium">{t('priorityMedium')}</option>
+                <option value="medium">{t('medium')}</option>
                 <option value="transparent">{t('transparent')}</option>
+                <option value="glass">{t('liquidGlass')}</option>
               </select>
             </label>
             {storage.status === 'ready' && (

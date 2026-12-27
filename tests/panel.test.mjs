@@ -105,9 +105,9 @@ test('liquid glass is opt-in, persists and releases the native backdrop when dis
   assert.equal(await setBackdrop(glass, true), true);
   assert.equal(await setBackdrop({ ...glass, transparency: 'solid' }, false), false);
   assert.deepEqual(effects, [
-    { tint: [245, 245, 245, 48], glass: true },
-    { tint: [23, 23, 23, 48], glass: true },
-    { tint: null, glass: false },
+    { tint: [245, 245, 245, 48] },
+    { tint: [23, 23, 23, 48] },
+    { tint: null },
   ]);
 });
 

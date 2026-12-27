@@ -191,8 +191,15 @@ try {
   await snap('zhsettings');
   const surface = p.locator('#appearance-settings select').nth(1);
   assert.deepEqual(await surface.locator('option').allTextContents(), ['不透明', '低透明度', '中等', '透明', '液态玻璃']);
-  await surface.selectOption('glass');
-  await p.locator('.panel[data-transparency=glass] .glass-reflection').waitFor();
+  for (const preset of ['solid', 'light', 'medium', 'transparent', 'glass']) {
+    await surface.selectOption(preset);
+    const current = p.locator(`.panel[data-transparency="${preset}"]`);
+    assert.deepEqual(await current.evaluate((el) => {
+      const css = getComputedStyle(el);
+      return [css.borderTopLeftRadius, css.borderTopRightRadius, css.borderBottomLeftRadius, css.borderBottomRightRadius];
+    }), Array(4).fill('26px'));
+    assert.equal(await current.locator('.glass-reflection').count(), preset === 'glass' ? 1 : 0);
+  }
   await click('返回任务');
   await p.locator('.mode-switch').selectOption('compact');
   await p.setViewportSize({ width: 320, height: 180 });

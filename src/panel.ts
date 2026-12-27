@@ -101,7 +101,6 @@ export function setBackdrop(appearance: Appearance, dark: boolean) {
   const base = dark ? 23 : 245;
   return invoke<boolean>('set_panel_backdrop', {
     tint: opacity ? [base, base, base, opacity] : null,
-    glass: appearance.transparency === 'glass',
   });
 }
 

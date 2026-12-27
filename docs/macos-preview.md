@@ -12,7 +12,7 @@ Choose Solid, Light, Medium, or Transparent under **Settings → Appearance → 
 - Add and confirm a task, close the panel, and reopen the app. Verify the task and window settings persist.
 - Check panel position, resizing, Normal and Always on Top, and restoring mouse interaction from the menu bar.
 - Select Smart and set a whitelist. Switch between an allowed app and an unlisted app. Enter and exit macOS fullscreen in the allowed app, then relaunch Kairos and verify the mode and whitelist persisted.
-- Place the panel over a patterned background. Switch between the four transparency presets in both themes and verify the chosen setting survives relaunch.
+- Place the panel over a patterned background. Switch between the five transparency presets in both themes and verify the chosen setting survives relaunch.
 - Open a task with an unset deadline, then choose a date and leave its time unset. Verify the form identifies both empty states, the native pickers are usable, and a reminder uses 23:59 when the deadline time is unset.
 - Try global shortcuts from another app and check that enabling and disabling Launch at login takes effect on the next login.
 - Schedule a reminder. Check the sound, the notification buttons, and delivery after sleep and wake. Leave Kairos running in the menu bar for these checks.

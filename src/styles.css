@@ -31,7 +31,7 @@ body { margin: 0; }
   color: var(--text);
   background: rgb(var(--tint) / var(--opacity));
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: 26px;
   overflow: hidden;
   transition: color 160ms ease, background-color 160ms ease, border-color 160ms ease;
 }
@@ -337,9 +337,17 @@ button:disabled { cursor: default; opacity: .6; }
 .archive-actions { margin-top: 8px; font-size: .76rem; }
 
 .resize-handle { position: absolute; z-index: 2; touch-action: none; }
-.resize-handle[data-direction='North'], .resize-handle[data-direction='South'] { inset-inline: 10px; height: 5px; cursor: ns-resize; }
-.resize-handle[data-direction='East'], .resize-handle[data-direction='West'] { inset-block: 10px; width: 5px; cursor: ew-resize; }
-.resize-handle[data-direction$='East']:not([data-direction='East']), .resize-handle[data-direction$='West']:not([data-direction='West']) { width: 10px; height: 10px; }
+.resize-handle[data-direction='North'], .resize-handle[data-direction='South'] { inset-inline: 17px; height: 5px; cursor: ns-resize; }
+.resize-handle[data-direction='East'], .resize-handle[data-direction='West'] { inset-block: 17px; width: 5px; cursor: ew-resize; }
+.resize-handle[data-direction$='East']:not([data-direction='East']), .resize-handle[data-direction$='West']:not([data-direction='West']) {
+  width: 17px;
+  height: 17px;
+  /* Follow the rounded corner without stealing clicks from the window controls. */
+  clip-path: polygon(0 0, 100% 0, 100% 30%, 30% 100%, 0 100%);
+}
+.resize-handle[data-direction='NorthEast'] { transform: scaleX(-1); }
+.resize-handle[data-direction='SouthWest'] { transform: scaleY(-1); }
+.resize-handle[data-direction='SouthEast'] { transform: scale(-1); }
 .resize-handle[data-direction^='North'] { top: 0; }
 .resize-handle[data-direction^='South'] { bottom: 0; }
 .resize-handle[data-direction$='East'] { right: 0; }
@@ -396,7 +404,7 @@ button:disabled { cursor: default; opacity: .6; }
   --on-accent: #1c1e29;
   --faint: #b6baff16;
 }
-.panel-header {min-height:42px;padding-inline:12px;align-items:center}
+.panel-header {min-height:42px;align-items:center}
 .title-region {align-self:stretch}
 .panel-header button:not(.window-control),.mode-switch {font-size:.74rem;background:transparent;padding:3px 5px;color:var(--muted)}
 .panel-header .icon-button {display:grid;place-items:center}
@@ -637,7 +645,7 @@ summary {cursor:pointer}
 .metrics {display:grid;grid-template-columns:1fr 1fr;gap:9px}
 .metrics dd {margin:2px 0;font-size:1.1rem;font-variant-numeric:tabular-nums;color:var(--accent)}
 @media(max-width:360px){
-.panel-header {gap:2px;padding-inline:8px}
+.panel-header {gap:2px;padding-inline:11px}
 .window-controls {gap:4px}
 .mode-switch {max-width:88px}
 .task-board-body {padding-inline:12px}
@@ -673,7 +681,6 @@ summary {cursor:pointer}
   --glaze: #fffdf540;
   --rim: #fffef9a8;
   --glint: #fffefaab;
-  border-radius: 26px;
   border-color: var(--rim) #ffffff47 #ffffff59 #ffffff70;
   background:
     radial-gradient(ellipse at 14% -20%, var(--glaze), transparent 75%),
@@ -712,7 +719,6 @@ summary {cursor:pointer}
     mask-composite: exclude;
   }
 }
-.panel[data-transparency='glass'] .panel-header { padding-inline: 16px; }
 .panel[data-transparency='glass'] .quick-add-button {
   background-image: linear-gradient(#ffffff26, transparent);
   box-shadow: inset 0 1px 1px #ffffff3b, 0 2px 4px #22294b1a;
@@ -723,13 +729,6 @@ summary {cursor:pointer}
   box-shadow: inset 0 1px 0 #ffffff30, 0 1px 3px #2527330c;
 }
 .panel[data-transparency='glass'] .daily-progress progress::-webkit-progress-bar { background: var(--border); }
-.panel[data-transparency='glass'] .resize-handle:is([data-direction^='North'],[data-direction^='South']):is([data-direction$='East'],[data-direction$='West']) {
-  width: 16px;
-  height: 16px;
-}
-@media (max-width: 360px) {
-  .panel[data-transparency='glass'] .panel-header { padding-inline: 11px; }
-}
 @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
   .panel[data-transparency='glass'] { background: var(--surface); }
   .glass-reflection { display: none; }

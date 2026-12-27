@@ -158,6 +158,7 @@ export const enUS = {
   solid: "Solid",
   medium: "Medium",
   transparent: "Transparent",
+  liquidGlass: "Liquid Glass",
   dataBackups: "Data and backups",
   loadingBackups: "Loading backups…",
   database: "Database",

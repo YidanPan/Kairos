@@ -91,7 +91,60 @@ pub(crate) fn update_tray_labels(app: &AppHandle, locale: language::Locale) -> t
     labels.exit.set_text(&strings.exit)
 }
 
+// Logical pixels, shared with the panel's CSS border radius.
+#[cfg(any(windows, target_os = "macos"))]
+const PANEL_RADIUS: f64 = 26.0;
+
+#[cfg(windows)]
+fn round_panel(window: WebviewWindow) {
+    use windows::Win32::Graphics::Gdi::{CreateRoundRectRgn, DeleteObject, SetWindowRgn};
+
+    // The native Acrylic layer extends beyond the WebView's CSS clip.
+    let last = std::sync::Mutex::new(None);
+    let panel = window.clone();
+    let apply = move || {
+        let (Ok(hwnd), Ok(size), Ok(scale)) =
+            (panel.hwnd(), panel.outer_size(), panel.scale_factor())
+        else {
+            return;
+        };
+        let diameter = (2.0 * PANEL_RADIUS * scale).round() as i32;
+        let bounds = (size.width as i32, size.height as i32, diameter);
+        if bounds.0 <= 0 || bounds.1 <= 0 {
+            return;
+        }
+        // SetWindowRgn can itself send window-position notifications.
+        if last.lock().unwrap().replace(bounds) == Some(bounds) {
+            return;
+        }
+        // SAFETY: this is the live panel's HWND. Windows owns the region on
+        // success. On failure we still own it and must release it.
+        unsafe {
+            let region = CreateRoundRectRgn(0, 0, bounds.0 + 1, bounds.1 + 1, diameter, diameter);
+            if region.is_invalid() || SetWindowRgn(hwnd, Some(region), true) == 0 {
+                if !region.is_invalid() {
+                    let _ = DeleteObject(region.into());
+                }
+                *last.lock().unwrap() = None;
+            }
+        }
+    };
+    apply();
+    window.on_window_event(move |event| {
+        if matches!(
+            event,
+            tauri::WindowEvent::Resized(_) | tauri::WindowEvent::ScaleFactorChanged { .. }
+        ) {
+            apply();
+        }
+    });
+}
+
 pub fn setup(app: &mut App) -> Result<(), SetupError> {
+    #[cfg(windows)]
+    if let Some(window) = app.get_webview_window("main") {
+        round_panel(window);
+    }
     let strings = language::locale(app.handle()).strings();
     let show = MenuItem::with_id(app, "show", &strings.show_window, true, None::<&str>)?;
     let settings = MenuItem::with_id(app, "settings", &strings.settings, true, None::<&str>)?;
@@ -209,7 +262,7 @@ pub fn set_panel_backdrop(window: WebviewWindow, tint: Option<(u8, u8, u8, u8)>)
             EffectsBuilder::new()
                 .effect(Effect::Sidebar)
                 .state(EffectState::Active)
-                .radius(12.0)
+                .radius(PANEL_RADIUS)
                 .build()
         });
         return window.set_effects(effects).is_ok() && tint.is_some();

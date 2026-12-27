@@ -189,6 +189,32 @@ try {
   assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   await click('设置');
   await snap('zhsettings');
+  const surface = p.locator('#appearance-settings select').nth(1);
+  assert.deepEqual(await surface.locator('option').allTextContents(), ['不透明', '低透明度', '中等', '透明', '液态玻璃']);
+  for (const preset of ['solid', 'light', 'medium', 'transparent', 'glass']) {
+    await surface.selectOption(preset);
+    const current = p.locator(`.panel[data-transparency="${preset}"]`);
+    assert.deepEqual(await current.evaluate((el) => {
+      const css = getComputedStyle(el);
+      return [css.borderTopLeftRadius, css.borderTopRightRadius, css.borderBottomLeftRadius, css.borderBottomRightRadius];
+    }), Array(4).fill('26px'));
+    assert.equal(await current.locator('.glass-reflection').count(), preset === 'glass' ? 1 : 0);
+  }
+  await click('返回任务');
+  await p.locator('.mode-switch').selectOption('compact');
+  await p.setViewportSize({ width: 320, height: 180 });
+  const panel = p.locator('.panel');
+  assert.equal(await panel.evaluate((el) => getComputedStyle(el).borderRadius), '26px');
+  assert.ok(await p.locator('.workspace-summary h2').isVisible());
+  await p.mouse.move(36, 2);
+  const reflection = p.locator('.glass-reflection');
+  assert.equal(await reflection.evaluate((el) => getComputedStyle(el).pointerEvents), 'none');
+  assert.equal(await reflection.evaluate((el) => el.style.getPropertyValue('--glint-x')), '36px');
+  await p.emulateMedia({ reducedMotion: 'reduce' });
+  assert.equal(await reflection.evaluate((el) => getComputedStyle(el).backgroundImage), 'none');
+  await click('设置');
+  await surface.selectOption('solid');
+  assert.equal(await reflection.count(), 0);
   assert.deepEqual(errors, []);
   console.log('smoke passed');
 } catch (e) {

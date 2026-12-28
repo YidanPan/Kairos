@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { readFileSync } from 'node:fs';
 import { setImmediate } from 'node:timers/promises';
 import { clearMocks, mockIPC, mockWindows } from '@tauri-apps/api/mocks';
 import { connectPanel, defaultAppearance, setBackdrop } from '../node_modules/.cache/kairos-tests/panel.js';
@@ -89,6 +90,14 @@ async function startPanel(context, { positionFailures = 0, initialMode, manualHe
   };
 }
 
+test('Windows keeps the WebView flush with the native window for rounded clipping', () => {
+  const config = JSON.parse(readFileSync(new URL('../src-tauri/tauri.conf.json', import.meta.url), 'utf8'));
+  const main = config.app.windows.find((win) => win.label === 'main');
+  assert.equal(main.transparent, true);
+  assert.equal(main.decorations, false);
+  assert.equal(main.shadow, false);
+});
+
 test('liquid glass is opt-in, persists and releases the native backdrop when disabled', async (context) => {
   const { controller, writes } = await startPanel(context);
   assert.equal(defaultAppearance.transparency, 'light');
@@ -99,16 +108,11 @@ test('liquid glass is opt-in, persists and releases the native backdrop when dis
   mockIPC((command, args) => {
     assert.equal(command, 'set_panel_backdrop');
     effects.push(args);
-    return args.tint !== null;
+    return args.enabled;
   }, { shouldMockEvents: true });
-  assert.equal(await setBackdrop(glass, false), true);
-  assert.equal(await setBackdrop(glass, true), true);
-  assert.equal(await setBackdrop({ ...glass, transparency: 'solid' }, false), false);
-  assert.deepEqual(effects, [
-    { tint: [245, 245, 245, 48] },
-    { tint: [23, 23, 23, 48] },
-    { tint: null },
-  ]);
+  assert.equal(await setBackdrop(glass.transparency), true);
+  assert.equal(await setBackdrop('solid'), false);
+  assert.deepEqual(effects, [{ enabled: true }, { enabled: false }]);
 });
 
 test('restores separate layouts after disconnect and reconnect at different scales', async (context) => {

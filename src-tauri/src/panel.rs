@@ -96,15 +96,24 @@ pub(crate) fn update_tray_labels(app: &AppHandle, locale: language::Locale) -> t
 const PANEL_RADIUS: f64 = 26.0;
 
 #[cfg(windows)]
+mod backdrop;
+
+#[cfg(windows)]
 fn round_panel(window: WebviewWindow) {
     use windows::Win32::Graphics::Gdi::{CreateRoundRectRgn, DeleteObject, SetWindowRgn};
 
-    // The native Acrylic layer extends beyond the WebView's CSS clip.
+    if let Ok(hwnd) = window.hwnd() {
+        if let Ok(effect) = backdrop::Backdrop::new(hwnd) {
+            window.manage(effect);
+        }
+    }
+    // Keep shadow disabled on Windows. A frameless window with a system
+    // shadow has a non-client frame outside this WebView and its CSS clip.
     let last = std::sync::Mutex::new(None);
     let panel = window.clone();
     let apply = move || {
         let (Ok(hwnd), Ok(size), Ok(scale)) =
-            (panel.hwnd(), panel.outer_size(), panel.scale_factor())
+            (panel.hwnd(), panel.inner_size(), panel.scale_factor())
         else {
             return;
         };
@@ -116,6 +125,9 @@ fn round_panel(window: WebviewWindow) {
         // SetWindowRgn can itself send window-position notifications.
         if last.lock().unwrap().replace(bounds) == Some(bounds) {
             return;
+        }
+        if let Some(effect) = panel.try_state::<backdrop::Backdrop>() {
+            let _ = effect.resize(size.width, size.height, (PANEL_RADIUS * scale) as f32);
         }
         // SAFETY: this is the live panel's HWND. Windows owns the region on
         // success. On failure we still own it and must release it.
@@ -246,31 +258,31 @@ pub async fn save_panel_preferences(app: AppHandle, preferences: Value) -> Resul
 }
 
 #[tauri::command]
-pub fn set_panel_backdrop(window: WebviewWindow, tint: Option<(u8, u8, u8, u8)>) -> bool {
+pub fn set_panel_backdrop(window: WebviewWindow, enabled: bool) -> bool {
     #[cfg(windows)]
     {
-        if let Some(tint) = tint {
-            return window_vibrancy::apply_acrylic(&window, Some(tint)).is_ok();
-        }
-        let _ = window_vibrancy::clear_acrylic(&window);
+        window
+            .try_state::<backdrop::Backdrop>()
+            .is_some_and(|effect| effect.show(enabled))
     }
     #[cfg(target_os = "macos")]
     {
         use tauri::window::{Effect, EffectState, EffectsBuilder};
 
-        let effects = tint.map(|_| {
+        let effects = enabled.then(|| {
             EffectsBuilder::new()
                 .effect(Effect::Sidebar)
                 .state(EffectState::Active)
                 .radius(PANEL_RADIUS)
                 .build()
         });
-        return window.set_effects(effects).is_ok() && tint.is_some();
+        window.set_effects(effects).is_ok() && enabled
     }
     #[cfg(not(any(windows, target_os = "macos")))]
-    let _ = (window, tint);
-    #[cfg(not(target_os = "macos"))]
-    false
+    {
+        let _ = (window, enabled);
+        false
+    }
 }
 
 #[cfg(test)]

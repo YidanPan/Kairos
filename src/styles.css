@@ -116,6 +116,25 @@ button:disabled { cursor: default; opacity: .6; }
 
 .panel-scroll { flex: 1; min-height: 0; overflow: auto; }
 .panel-scroll[hidden] { display: none; }
+
+/* Keep the thumb inside the rounded edge, clear of the 5px resize handle. */
+@media (forced-colors: none) {
+  .panel-scroll::-webkit-scrollbar { width: 12px; height: 12px; background: transparent; }
+  .panel-scroll::-webkit-scrollbar-button { display: none; }
+  .panel-scroll::-webkit-scrollbar-track { margin-block: 8px 20px; background: transparent; }
+  .panel-scroll::-webkit-scrollbar-corner { background: transparent; }
+  .panel-scroll::-webkit-scrollbar-thumb {
+    border: 4px solid transparent;
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--text) 27%, transparent) padding-box;
+  }
+  .panel-scroll::-webkit-scrollbar-thumb:vertical { border-inline-width: 3px 5px; }
+  .panel-scroll::-webkit-scrollbar-thumb:hover { background-color: color-mix(in srgb, var(--text) 50%, transparent); }
+  .panel-scroll[role='region'] {
+    mask-image: linear-gradient(transparent, black 12px, black calc(100% - 14px), transparent);
+    scroll-padding-block: 15px;
+  }
+}
 .panel-body { display: grid; gap: 10px; padding: 34px 26px 37px; }
 .settings-body { gap: 16px; padding: 14px 18px 16px; }
 .panel-body time, .status { color: var(--muted); font-size: .875rem; line-height: 1.5; }
@@ -666,20 +685,20 @@ summary {cursor:pointer}
 .update-settings .update-notes { max-height: 25vh; overflow: auto; overflow-wrap: anywhere; }
 .update-settings summary { font-size: .8rem; }
 
-/* Acrylic on Windows and vibrancy on macOS blur the desktop behind the tint.
+/* Host backdrop blur on Windows and vibrancy on macOS blur the desktop behind the tint.
    Keep a denser surface until the native effect is available. */
 .panel[data-transparency='glass'] {
   --opacity: .92;
-  --tint: 251 248 239;
-  --text: #252526;
-  --muted: #41434a;
+  --tint: 249 249 247;
+  --text: #16171b;
+  --muted: #24262d;
   --accent: #494e9e;
   --faint: #ffffff58;
   --control: #403f4810;
   --hover: #ffffff63;
   --border: #31343d24;
-  --glaze: #fffdf540;
-  --rim: #fffef9a8;
+  --glaze: #ffffff29;
+  --rim: #ffffff82;
   --glint: #fffefaab;
   border-color: var(--rim) #ffffff47 #ffffff59 #ffffff70;
   background:
@@ -691,19 +710,19 @@ summary {cursor:pointer}
 .panel[data-transparency='glass'][data-theme='dark'] {
   --tint: 28 29 34;
   --text: #fffefa;
-  --muted: #e4e4e8;
+  --muted: #f1f2f8;
   --accent: #c6caff;
   --faint: #e6e5ff1c;
   --control: #ffffff12;
   --hover: #ffffff20;
   --border: #eeedff29;
-  --glaze: #fff9ef12;
+  --glaze: #fff9ef0c;
   --rim: #ffffff4d;
   --glint: #ffffff5c;
   border-color: var(--rim) #ffffff24 #ffffff38 #ffffff2b;
 }
-.panel[data-transparency='glass'][data-backdrop='true'] { --opacity: .64; }
-.panel[data-transparency='glass'][data-backdrop='true'][data-theme='dark'] { --opacity: .75; }
+.panel[data-transparency='glass'][data-backdrop='true'] { --opacity: .57; }
+.panel[data-transparency='glass'][data-backdrop='true'][data-theme='dark'] { --opacity: .69; }
 .glass-reflection {
   position: absolute;
   inset: 0;
@@ -719,12 +738,62 @@ summary {cursor:pointer}
     mask-composite: exclude;
   }
 }
+.panel[data-transparency='glass'] .panel-header {
+  border-color: transparent;
+  background: linear-gradient(#ffffff0f, transparent);
+}
+.panel[data-transparency='glass'] .panel-header h1:focus { outline: none; }
+.panel[data-transparency='glass'] :is(.settings-button, .appearance-settings button) {
+  border-radius: 999px;
+  padding-inline: 11px;
+  background: var(--faint);
+  box-shadow: inset 0 1px 0 var(--rim), 0 2px 6px #15243c0a;
+}
+.panel[data-transparency='glass'] :is(.settings-button, .appearance-settings button, .appearance-settings select):hover {
+  background-color: var(--hover);
+}
+.panel[data-transparency='glass'] .daily-greeting-form input {
+  border-radius: 10px;
+  border-color: transparent;
+  box-shadow: inset 0 1px 2px #19243a16;
+}
+@media (forced-colors: none) {
+  .panel[data-transparency='glass'] .appearance-settings input[type='checkbox'] {
+    appearance: none;
+    cursor: pointer;
+    flex: none;
+    width: 36px;
+    min-height: 0;
+    height: 22px;
+    margin: 0;
+    padding: 2px;
+    border: 0;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--text) 20%, transparent);
+    box-shadow: inset 0 1px 2px #0001;
+  }
+  .panel[data-transparency='glass'] .appearance-settings input[type='checkbox']::before {
+    content: '';
+    display: block;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: white;
+    box-shadow: 0 1px 3px #0003;
+  }
+  .panel[data-transparency='glass'] .appearance-settings input[type='checkbox']:checked { background: #268453; }
+  .panel[data-transparency='glass'] .appearance-settings input[type='checkbox']:checked::before { transform: translateX(14px); }
+  .panel[data-transparency='glass'] .appearance-settings input[type='checkbox']:disabled { opacity: .55; cursor: default; }
+  @media (prefers-reduced-motion: no-preference) {
+    .panel[data-transparency='glass'] .appearance-settings input[type='checkbox']::before { transition: transform 150ms ease-out; }
+  }
+}
 .panel[data-transparency='glass'] .quick-add-button {
   background-image: linear-gradient(#ffffff26, transparent);
   box-shadow: inset 0 1px 1px #ffffff3b, 0 2px 4px #22294b1a;
 }
 .panel[data-transparency='glass'] :is(.mode-switch, .carry-button, .appearance-settings select, .task-row:hover) {
-  border-radius: 10px;
+  border-radius: 14px;
   background-color: var(--faint);
   box-shadow: inset 0 1px 0 #ffffff30, 0 1px 3px #2527330c;
 }

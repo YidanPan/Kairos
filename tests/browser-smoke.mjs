@@ -200,6 +200,12 @@ try {
     }), Array(4).fill('26px'));
     assert.equal(await current.locator('.glass-reflection').count(), preset === 'glass' ? 1 : 0);
   }
+  await p.setViewportSize({ width: 320, height: 250 });
+  const settingsScroll = p.locator('.panel-scroll[role="region"]');
+  assert.equal(await settingsScroll.evaluate((el) => getComputedStyle(el, '::-webkit-scrollbar').width), '12px');
+  assert.equal(await settingsScroll.evaluate((el) => getComputedStyle(el, '::-webkit-scrollbar-button').display), 'none');
+  await settingsScroll.evaluate((el) => { el.scrollTop = el.scrollHeight; });
+  assert.ok(await settingsScroll.evaluate((el) => el.scrollTop > 0 && el.scrollWidth <= el.clientWidth));
   await click('返回任务');
   await p.locator('.mode-switch').selectOption('compact');
   await p.setViewportSize({ width: 320, height: 180 });

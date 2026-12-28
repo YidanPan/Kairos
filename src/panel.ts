@@ -96,12 +96,8 @@ function captureGesture(
   }
 }
 
-export function setBackdrop(appearance: Appearance, dark: boolean) {
-  const opacity = { solid: 0, light: 198, medium: 150, transparent: 88, glass: 48 }[appearance.transparency];
-  const base = dark ? 23 : 245;
-  return invoke<boolean>('set_panel_backdrop', {
-    tint: opacity ? [base, base, base, opacity] : null,
-  });
+export function setBackdrop(transparency: Transparency) {
+  return invoke<boolean>('set_panel_backdrop', { enabled: transparency !== 'solid' });
 }
 
 export async function connectPanel(

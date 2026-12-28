@@ -212,6 +212,18 @@ try {
   const panel = p.locator('.panel');
   assert.equal(await panel.evaluate((el) => getComputedStyle(el).borderRadius), '26px');
   assert.ok(await p.locator('.workspace-summary h2').isVisible());
+  // The visually hidden status label must not push the panel sideways.
+  await p.locator('.task-indicators').first().evaluate((indicators) => {
+    const state = document.createElement('span');
+    state.className = 'task-state';
+    state.innerHTML = '<span class="rescheduled"><span>Rescheduled</span></span>';
+    indicators.replaceChildren(state);
+  });
+  for (const width of [320, 336, 440]) {
+    await p.setViewportSize({ width, height: 180 });
+    assert.ok(await p.locator('.panel-scroll').first().evaluate((el) => el.scrollWidth <= el.clientWidth));
+  }
+  await p.setViewportSize({ width: 320, height: 180 });
   await p.mouse.move(36, 2);
   const reflection = p.locator('.glass-reflection');
   assert.equal(await reflection.evaluate((el) => getComputedStyle(el).pointerEvents), 'none');

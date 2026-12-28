@@ -200,12 +200,30 @@ try {
     }), Array(4).fill('26px'));
     assert.equal(await current.locator('.glass-reflection').count(), preset === 'glass' ? 1 : 0);
   }
+  await p.setViewportSize({ width: 320, height: 250 });
+  const settingsScroll = p.locator('.panel-scroll[role="region"]');
+  assert.equal(await settingsScroll.evaluate((el) => getComputedStyle(el, '::-webkit-scrollbar').width), '12px');
+  assert.equal(await settingsScroll.evaluate((el) => getComputedStyle(el, '::-webkit-scrollbar-button').display), 'none');
+  await settingsScroll.evaluate((el) => { el.scrollTop = el.scrollHeight; });
+  assert.ok(await settingsScroll.evaluate((el) => el.scrollTop > 0 && el.scrollWidth <= el.clientWidth));
   await click('返回任务');
   await p.locator('.mode-switch').selectOption('compact');
   await p.setViewportSize({ width: 320, height: 180 });
   const panel = p.locator('.panel');
   assert.equal(await panel.evaluate((el) => getComputedStyle(el).borderRadius), '26px');
   assert.ok(await p.locator('.workspace-summary h2').isVisible());
+  // The visually hidden status label must not push the panel sideways.
+  await p.locator('.task-indicators').first().evaluate((indicators) => {
+    const state = document.createElement('span');
+    state.className = 'task-state';
+    state.innerHTML = '<span class="rescheduled"><span>Rescheduled</span></span>';
+    indicators.replaceChildren(state);
+  });
+  for (const width of [320, 336, 440]) {
+    await p.setViewportSize({ width, height: 180 });
+    assert.ok(await p.locator('.panel-scroll').first().evaluate((el) => el.scrollWidth <= el.clientWidth));
+  }
+  await p.setViewportSize({ width: 320, height: 180 });
   await p.mouse.move(36, 2);
   const reflection = p.locator('.glass-reflection');
   assert.equal(await reflection.evaluate((el) => getComputedStyle(el).pointerEvents), 'none');

@@ -152,7 +152,7 @@ export function App() {
   useEffect(() => {
     if (!panel) return;
     let active = true;
-    void setBackdrop(appearance, dark).then(
+    void setBackdrop(appearance.transparency).then(
       (supported) => {
         if (active) setBackdropActive(supported);
       },
@@ -163,7 +163,7 @@ export function App() {
     return () => {
       active = false;
     };
-  }, [appearance, dark, panel]);
+  }, [appearance.transparency, panel]);
 
   useEffect(() => {
     const body = settingsOpen ? settingsContent.current : taskContent.current;

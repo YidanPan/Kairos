@@ -4,6 +4,18 @@ This file records notable changes to Kairos. It follows [Keep a Changelog 1.1.0]
 
 ## Unreleased
 
+## [1.1.5] - 2026-12-28
+
+- Fixed the white Windows frame and square backdrop at the corners. On Windows 11, Liquid Glass softens the desktop behind the panel while keeping its colors visible.
+- Refined the light and dark glass controls, switches and scrollbar. Existing appearance choices are preserved.
+- On 1.0.1 through 1.1.4, use Settings → App Updates → Check for Updates. Users of 1.0.0 previews need to install a stable version manually once.
+
+### 中文说明
+
+- 修复 Windows 面板白边和圆角外的方块。Windows 11 上的液态玻璃会柔化背后的文字和图案，保留背景色彩。
+- 调整浅色和深色玻璃的高光、开关和滚动条。更新保留原有外观选择。
+- 1.0.1、1.1.0、1.1.1、1.1.2、1.1.3 和 1.1.4 用户可在「设置 → 应用更新 → 检查更新」中升级。1.0.0 预览版用户需手动安装一次正式版。
+
 ## [1.1.4] - 2026-12-27
 
 - Choose Settings → Appearance → Transparency → Liquid Glass for a frosted surface in light or dark mode. Your existing selection stays in place after updating.
